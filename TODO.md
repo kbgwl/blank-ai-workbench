@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02k：收尾交付与闭合记录外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/closure_delivery.py`，移出 `_workspace_root`、
+    `_write_closure`、`_delivery_text`、`_delivery_payload`、`_validation_note`、
+    `_with_placeholder_note`；graph.py 保留同名导入。
+  - 验证：导入检查通过；交付/闭合相关 **58 passed**。
+  - 未做：`_summarize_result_body`、`_quarantine_scratch`、AgentState/AgentSession、
+    各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02k-claude.md`
 - [ ] **ARCH-07a：团队发言入库与统一执行** — **READY_FOR_QA（部分）**
   - 范围：团队每次 Bot 发言新增 `AgentRun` 行（payload 标记 team），执行改走
     `execute_inline_run` → `claim_run` → `_execute_claimed_run`；恢复扫描对
