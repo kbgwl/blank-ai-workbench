@@ -30,7 +30,9 @@
 |---|---|---|
 | `import graph` / `import delivery_facts` | **imports_ok** | 再导出对象同一 |
 | `test_delivery_changed_paths_v488 + test_delivery_scratchpad_v168 + test_delivery_unverified_v479 + test_delivery_incomplete_v489 + test_delivery_snapshots_v153` | **49 passed** | 改动边界、scratch 排除、校验过期、交付快照 |
-| 全量 | 未跑（本切片为纯函数外移） | — |
+| 分段全量 A–L | **2003 passed / 3 deselected** | 08:11，`logs/pytest-arch02hi-a-2026-11-27.log` |
+| 分段全量 M–Z | **3161 passed / 24 skipped** | 09:06，`logs/pytest-arch02hi-b-2026-11-27.log` |
+| 合计 | **5164 passed / 24 skipped / 3 deselected** | 与历史全量口径一致 |
 
 ## 风险与需要审查的点
 
@@ -38,7 +40,7 @@
   无反向依赖，无循环导入。
 - **行为逐字保留**：段落识别、计数口径、指纹判据、删除路径解析与返修结构均未改。
 - **graph.py 仍很大**：不要据此宣称完整 ARCH-02 拆分完成。
-- **全量未跑**：本轮改动后建议再跑一次分段全量。
+- **全量为分段执行**：两段文件集互补，合计覆盖全部测试文件。
 
 ## 建议人工验收
 

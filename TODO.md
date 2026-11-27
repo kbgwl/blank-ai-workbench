@@ -8,14 +8,16 @@
   - 范围：新增 `services/agent/delivery_facts.py`，移出 `_report_sections`、
     `_change_facts`、`_changes_after_validation`、`_deleted_paths`、
     `_delivery_facts`；graph.py 保留同名导入。
-  - 验证：导入检查通过；交付相关 **49 passed**。
+  - 验证：导入检查通过；交付相关 **49 passed**；分段全量合计
+    **5164 passed / 24 skipped / 3 deselected**（含本切片）。
   - 未做：`_write_closure`、`_snapshot_changed_paths`、AgentState/AgentSession、
     各节点仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02i-claude.md`
 - [ ] **ARCH-02h：闸门打回与结算外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/recovery.py`，移出 `rewind_plan_for_gate`、
     `rewind_gate_settlement`、`settlement_records`；graph.py 保留同名导入。
-  - 验证：导入检查通过；打回/计划/续跑 **60 passed**。
+  - 验证：导入检查通过；打回/计划/续跑 **60 passed**；分段全量合计
+    **5164 passed / 24 skipped / 3 deselected**（含本切片）。
   - 未做：`AgentState`/`AgentSession`、各节点仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02h-claude.md`
 - [ ] **ARCH-03a：/run 收敛到队列执行路径** — **READY_FOR_QA**

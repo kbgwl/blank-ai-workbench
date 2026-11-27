@@ -29,14 +29,14 @@
 |---|---|---|
 | `import graph` / `import recovery` | **imports_ok** | 再导出对象同一 |
 | `test_rewind_gate_v483 + test_scenarios_v153 + test_plan_and_hooks + test_agent_continuation_v25` | **60 passed** | 打回/结算/计划/续跑 |
-| 全量 | 未跑（纯函数外移；上次分段全量已绿） | — |
+| 分段全量（与 02i 同批） | **5164 passed / 24 skipped / 3 deselected** | A 2003 + B 3161，见 `logs/pytest-arch02hi-*.log` |
 
 ## 风险与需要审查的点
 
 - **依赖方向**：`recovery` 只依赖 `services.plan.rewind_to_step`，无循环导入。
 - **行为逐字保留**：返回形状、directive 文案、事件类型与 payload 均未改。
 - **graph.py 仍很大**：不要据此宣称完整 ARCH-02 拆分完成。
-- **全量未跑**：本轮改动后进入下一阶段前建议再跑一次全量。
+- **全量为分段执行**：两段文件集互补，合计覆盖全部测试文件。
 
 ## 建议人工验收
 

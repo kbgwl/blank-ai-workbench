@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-02i（交付事实来源外移）**
-- 状态：**READY_FOR_QA（ARCH-03a 全量已通过；h–i 待全量复核）**
+- 状态：**READY_FOR_QA（全量已通过）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–i 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -18,6 +18,10 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-27 ARCH-02h/i 分段全量回归（Claude）**：两段合计
+    **5164 passed / 24 skipped / 3 deselected**（A 2003，08:11；
+    B 3161，09:06；`logs/pytest-arch02hi-a/b-2026-11-27.log`）。
+    3 项为 browser_check 提权临时目录环境红。
   - **2026-11-27 ARCH-02i 交付事实外移（Claude）**：新增
     `services/agent/delivery_facts.py`，移出 `_report_sections`、
     `_change_facts`、`_changes_after_validation`、`_deleted_paths`、
@@ -477,8 +481,8 @@
   - 会话永久删除（AgentEvent/AgentCheckpoint/SearchDoc）已修复，测试 23 passed；
     今日测试会话已永久清理。
 - 下一步：
-  1. 内存充足时复跑全量（排除 3 项 browser 环境红），确认 ARCH-03a 无回归；
-     再决定是否废弃 `/run` 或进入 ARCH-07。
+  1. 决定下一张卡：ARCH-07（团队子任务入库）、废弃 `/run` 兼容路由、
+     或继续 graph 节点/AgentState 深度拆分。
   2. 人工验收 ARCH-01a–e/ARCH-04/ARCH-05/ARCH-06b：真机创建任务、失败/通知、
      重试历史、并发两条任务、外键级联删除；非提权终端复跑全量确认 0 failed。
   3. 继续 Phase 2：ARCH-03（统一入口）、ARCH-07（团队任务入库）；
