@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02a：graph.py 第一批纯函数外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
+  - 范围：新增 `services/agent/parsing.py`，移出 `_parse_plan`、
+    `_plan_is_really_answer`、`_extract_json`、`_last_assistant_text`、
+    `_first_answer_text`；graph.py 保留同名导入。
+  - 验证：导入检查通过；解析/agent/裁剪/样式 **63 passed**；图相关 8 文件
+    **122 passed**；全量待 ARCH-02 收口。
+  - 未做：系统提示组装、AgentState/AgentSession、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02a-claude.md`
 - [ ] **ARCH-04：AgentRun 1:N，保留每次执行历史** — **READY_FOR_QA**
   - 范围：`attempt_no` + `uq_agent_runs_task_attempt`；迁移 0038；
     `latest_run`；`enqueue_run` 不再覆盖旧行；所有按 task 取单条查询改最新；

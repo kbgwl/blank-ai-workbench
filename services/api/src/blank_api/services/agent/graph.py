@@ -44,6 +44,13 @@ from blank_api.services.agent import remediation
 from blank_api.services.agent import closure as closure_mod
 from blank_api.services.agent import workflow as workflow_module
 from blank_api.services.agent.live import OutputRelay
+from blank_api.services.agent.parsing import (
+    _extract_json,
+    _first_answer_text,
+    _last_assistant_text,
+    _parse_plan,
+    _plan_is_really_answer,
+)
 from blank_api.services.agent.progress import ProgressSentinel
 from blank_api.services.agent.cost import cost_limit, current_pricing, estimate_cost
 from blank_api.services.agent.vision_proxy import describe_for_session
@@ -3380,81 +3387,6 @@ def _insert_handoff(messages: list[dict], block: str, *, run_id: str = "") -> li
 # 计划行必须真的带编号或项目符号。原来的写法只要一行超过 3 个字就算一步，
 # 于是模型回一句「你好！我是…可以帮你做这些事：」也会被判成"有执行计划"，
 # 白白多跑一轮执行，最后交出来的是元描述而不是答案。
-_PLAN_MARKER = re.compile(r"^\s*(?:[-*•]|\d+[.、)])\s*")
-
-
-def _parse_plan(text: str) -> list[str]:
-    steps: list[str] = []
-    for line in (text or "").splitlines():
-        stripped = line.strip()
-        marker = _PLAN_MARKER.match(stripped)
-        if not marker:
-            continue
-        cleaned = stripped[marker.end() :].strip()
-        if len(cleaned) > 3:
-            steps.append(cleaned[:200])
-    return steps[:12]
-
-
-def _plan_is_really_answer(plan: list[str], text: str) -> bool:
-    """模型把「回答」写成了项目符号列表，别把它当执行计划。
-
-    只要带 ``-`` / ``*`` / 编号，``_parse_plan`` 就会收进来；但回答问题的正文
-    也常是这种排版（「**了解项目**：查看目录树…」）。判据是"像不像一步步的动作"：
-    条目偏长、成句、带 Markdown 强调符号的，按回答处理，直接收尾把原文交给用户，
-    而不是再拉模型跑一个执行回合、最后只交出一段自我总结。
-    """
-    if not plan:
-        return True
-    if any("**" in item or "`" in item for item in plan):
-        return True
-    long_items = sum(1 for item in plan if len(item) >= 50)
-    if long_items * 2 >= len(plan):
-        return True
-    # 每条都在讲"是什么/有什么"，而不是"做什么"
-    declarative = sum(
-        1 for item in plan if re.search(r"(：|:)\s*\S", item) and not re.match(r"^(运行|执行|修改|新建|检查|读取|打开|安装|生成|删除)", item)
-    )
-    return declarative * 2 >= len(plan) and len(plan) >= 2
-
-
-def _extract_json(text: str) -> dict:
-    """从模型输出里捞出第一个能解析的 JSON 对象。
-
-    不能直接 find("{")..rfind("}")：模型常把 JSON 混在解释文字或 ```json 围栏里，
-    中间夹着别的花括号时整段 json.loads 会失败，于是被判成"模型未返回 JSON"。
-    """
-    body = (text or "").strip()
-    if not body:
-        raise ValueError("模型未返回 JSON")
-    try:
-        parsed = json.loads(body)
-        if isinstance(parsed, dict):
-            return parsed
-    except json.JSONDecodeError:
-        pass
-    depth, start = 0, -1
-    for index, char in enumerate(body):
-        if char == "{":
-            if depth == 0:
-                start = index
-            depth += 1
-        elif char == "}":
-            if depth == 0:
-                continue
-            depth -= 1
-            if depth == 0 and start >= 0:
-                try:
-                    parsed = json.loads(body[start : index + 1])
-                except json.JSONDecodeError:
-                    start = -1
-                    continue
-                if isinstance(parsed, dict):
-                    return parsed
-                start = -1
-    raise ValueError("模型未返回 JSON")
-
-
 def tool_call_name(call: dict) -> str:
     return str((call.get("function") or {}).get("name") or call.get("name") or "")
 
@@ -8002,50 +7934,6 @@ async def review_result_node(state: AgentState, session: AgentSession) -> AgentS
             "review_rounds": int(state.get("review_rounds") or 0) + 1,
             "status": "running",
         }
-
-
-def _last_assistant_text(messages: list[dict]) -> str:
-    """取最后一条模型回复的正文。没有验收条件时这就是任务交付内容本身，
-    否则界面上只会剩一句「任务执行完成」，看起来跟没回复一样。"""
-    for item in reversed(messages or []):
-        if item.get("role") != "assistant":
-            continue
-        content = item.get("content")
-        if isinstance(content, str) and content.strip():
-            return content.strip()
-        if isinstance(content, list):
-            text = "".join(
-                str(part.get("text") or "")
-                for part in content
-                if isinstance(part, dict) and part.get("type") in (None, "text")
-            ).strip()
-            if text:
-                return text
-    return ""
-
-
-def _first_answer_text(messages: list[dict], min_chars: int = 60) -> str:
-    """取最早一段"真的有内容"的模型正文。
-
-    没调过任何工具的任务，最后一条助手消息常是「任务已完成，本轮无文件改动」这类
-    收尾套话；真正回答问题的内容在前面。宁可交付前面那段，也不要交自我总结。
-    """
-    for item in messages or []:
-        if item.get("role") != "assistant":
-            continue
-        content = item.get("content")
-        text = ""
-        if isinstance(content, str):
-            text = content.strip()
-        elif isinstance(content, list):
-            text = "".join(
-                str(part.get("text") or "")
-                for part in content
-                if isinstance(part, dict) and part.get("type") in (None, "text")
-            ).strip()
-        if len(text) >= min_chars:
-            return text
-    return ""
 
 
 def _validation_fact(state: AgentState) -> str:
