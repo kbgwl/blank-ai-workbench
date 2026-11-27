@@ -126,9 +126,11 @@ from blank_api.services.orchestration.runner import (
     _run_request,
     _when_of,
     dispatch_of,
+    execute_inline_run,
     inprocess_runner_enabled,
     launch_task,
     persist_task,
+    prepare_inline_run,
     recover_orphan_approvals,
     recover_pending_runs,
     recovery_attempt_limit,
@@ -587,7 +589,9 @@ async def run_task(task_id: str, payload: TaskRunIn, request: Request, db: DbSes
     task = await load_task(db, task_id)
     if task.status == "running":
         raise ApiError(code="task_running", message="任务正在执行中", status_code=409)
-    run_request = await _run_request(db, task, payload, request)
+    # 不再绕过队列直接调 AgentRuntime：先入队并落 run.created，再由同一套
+    # 「认领 → _execute_claimed_run」执行。响应仍是同步的，调用方无需改协议。
+    run_id, worker_id, run_request = await prepare_inline_run(db, task, payload, request)
     # 工作与请求解耦：客户端断开只该停止**等待**，不该停止**干活**。
     #
     # 实测（2026-11-20 08:50）：夜班用 curl 跑一个长任务，客户端 600 秒超时断开，
@@ -596,7 +600,7 @@ async def run_task(task_id: str, payload: TaskRunIn, request: Request, db: DbSes
     # 所以这里 detach：请求被取消时工作继续跑完，状态照常落库，客户端回来
     # GET /tasks/{id} 看结果。
     work = asyncio.create_task(
-        AgentRuntime(get_session_factory()).run(run_request),
+        execute_inline_run(run_id, worker_id, run_request),
         name=f"blank-run-{task_id}",
     )
     evidence = await _run_detached(work, task_id)

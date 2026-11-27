@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-03a：/run 收敛到队列执行路径** — **READY_FOR_QA（全量待复跑）**
+  - 范围：新增 `prepare_inline_run` / `execute_inline_run`；`/run` 改为
+    入队 → `claim_run` → 与 worker 共用 `_execute_claimed_run`；对外协议不变。
+    `_execute_claimed_run` 返回 evidence，同步入口 `reraise=True`。
+  - 验证：导入检查通过；定向 **216 passed**；全量被系统因内存不足停止，未完成。
+  - 未做：未删除 `/run` 路由；团队子任务仍走内存（ARCH-07）；dispatch_snapshot
+    单一真源未完全收口。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-03a-claude.md`
 - [ ] **ARCH-02g：前端交付闸门判定外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/ui_gate.py`，移出 `_ui_changed_paths`、
     `_browser_rows_after_last_ui_change`、`_browser_unavailable`、

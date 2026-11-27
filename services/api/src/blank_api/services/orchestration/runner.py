@@ -502,12 +502,17 @@ async def _execute_claimed_run(
     *,
     crashed: bool = False,
     lease_seconds: int = 90,
-) -> None:
+    reraise: bool = False,
+) -> dict | None:
     """Run one claimed job and keep its database lease alive while it works.
 
     ``crashed``：这条 run 之前已经被认领过（attempts>0），上次执行没写终态。
     那种情况必须从检查点续跑，不能再开一个新 attempt 从头跑——工具已经执行过的
     那一步会因此再执行一遍。
+
+    ``reraise``：同步调用方（``/tasks/{id}/run``）要把原始异常交回 HTTP 层；
+    后台 worker 保持吞掉并记 failed，否则没人接的异常会满天飞。返回值是运行证据，
+    后台调用方不需要，同步调用方用它拼响应。
     """
     runtime = AgentRuntime(get_session_factory())
     decision = run_request.resume_decision
@@ -544,6 +549,8 @@ async def _execute_claimed_run(
                 log.warning("续租失败 run=%s", run_id, exc_info=True)
 
     lease_task = asyncio.create_task(heartbeat(), name=f"blank-lease-{run_id}")
+    evidence: dict | None = None
+    failure: Exception | None = None
     try:
         evidence = await execute
         status = str((evidence.get("task") or {}).get("status") or "succeeded")
@@ -552,6 +559,7 @@ async def _execute_claimed_run(
         raise
     except Exception as error:
         status = "failed"
+        failure = error
         log.exception("任务执行失败 task=%s run=%s", run_request.task_id, run_id)
         await _record_run_failure(run_request.task_id, run_id, error)
     finally:
@@ -574,6 +582,10 @@ async def _execute_claimed_run(
         # 收尾失败会让任务永远停在 queued（界面一直转圈），必须留下痕迹并强行置终态
         log.exception("收尾写库失败 run=%s", run_id)
         await _record_run_failure(run_request.task_id, run_id, error)
+
+    if failure is not None and reraise:
+        raise failure
+    return evidence
 
 
 def _factory_from(request: Request | None):
@@ -970,6 +982,53 @@ async def launch_task(
         start_runner=start_runner,
         crashed=crashed,
     )
+
+
+async def prepare_inline_run(
+    db: DbSession,
+    task: Task,
+    payload: TaskRunIn,
+    request: Request | None,
+) -> tuple[str, str, RunRequest]:
+    """同步执行入口的入队段：装配请求、写 AgentRun、记 run.created。
+
+    ``POST /tasks/{id}/run`` 的兼容实现不再直接调用 ``AgentRuntime.run``：
+    它与后台 worker 走同一条「入队 → 认领 → _execute_claimed_run」路径，
+    区别只在调用方等不等结果。返回 (run_id, worker_id, run_request)。
+    """
+    task_id = task.id
+    run_request = await _run_request(db, task, payload, request)
+    run = await enqueue_run(db, task_id, payload.model_dump(mode="json"))
+    run_request.run_id = run.id
+    task.status = "queued"
+    await db.commit()
+    recorder = EventRecorder(get_session_factory(), task_id)
+    await recorder.add(
+        "run.created",
+        "receive_task",
+        {"run_id": run.id, "task_id": task_id, "status": "queued"},
+    )
+    worker_id = f"{os.environ.get('COMPUTERNAME', 'worker')}-{uuid.uuid4().hex[:8]}"
+    return run.id, worker_id, run_request
+
+
+async def execute_inline_run(
+    run_id: str, worker_id: str, run_request: RunRequest
+) -> dict:
+    """同步执行入口的认领与执行段；失败原样抛回 HTTP 层。"""
+    async with get_session_factory()() as session:
+        if not await claim_run(session, run_id, worker_id):
+            raise ApiError(
+                code="task_running", message="任务已经有运行中的 Run", status_code=409
+            )
+    recorder = EventRecorder(get_session_factory(), run_request.task_id)
+    await recorder.add(
+        "run.started",
+        "receive_task",
+        {"run_id": run_id, "worker_id": worker_id, "crashed": False},
+    )
+    evidence = await _execute_claimed_run(run_id, worker_id, run_request, reraise=True)
+    return evidence or {}
 
 
 def _defer_intent(task: Task) -> str:
