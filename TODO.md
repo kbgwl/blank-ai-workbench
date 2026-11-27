@@ -4,6 +4,16 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02e：校验事实判定外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
+  - 范围：新增 `services/agent/validation_facts.py`，移出 `MUTATING_TOOLS`、
+    `_environment_blocked`、`_changed_paths`、`_mutation_count`、`_fingerprints`、
+    `_is_mutation`、`_mutated_after`、`_is_test_command`、`_self_run_validation`、
+    `_tests_were_working`、`_test_command_detected`、`_skipped_validation` 等；
+    graph.py 保留同名导入。
+  - 验证：导入检查通过；校验/交付/修复相关 **100 passed**；全量待 ARCH-02 收口。
+  - 未做：`_ask_run_tests_approval`/`_run_validation_body`、AgentState/AgentSession、
+    各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02e-claude.md`
 - [ ] **ARCH-02d：校验事实与虚假声称剥离外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
   - 范围：新增 `services/agent/claims.py`，移出 `_VERIFY_CLAIM_RE`、
     `_validation_fact`、`_strip_verify_claims`、`_enforce_validation_claim`；
