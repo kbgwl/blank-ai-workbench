@@ -26,14 +26,16 @@
 | 命令 | 结果 | 摘要 |
 |---|---|---|
 | `test_run_retire_v498 + test_agent_v04 + test_backend_autostart_v101` | **24 passed** | 410、Deprecation、异步入口 |
-| 全量 | 未跑（路由行为默认不变） | — |
+| 分段全量 A–L | **2003 passed / 3 deselected** | 10:17，`logs/pytest-arch03b-a-2026-11-27.log` |
+| 分段全量 M–Z | **3165 passed / 24 skipped** | 11:16，`logs/pytest-arch03b-b-2026-11-27.log` |
+| 合计 | **5168 passed / 24 skipped / 3 deselected** | 含新增 2 条退役判据 |
 
 ## 风险与需要审查的点
 
 - **默认行为不变**：只有显式设置环境变量才 410；不会影响现有部署。
 - **错误码**：新错误码 `run_endpoint_retired`，前端若统一处理错误需识别。
 - **迁移文档**：建议在 README/CHANGELOG 写明 `/start` + 轮询的用法。
-- **全量未跑**：需复跑分段全量。
+- **全量为分段执行**：两段文件集互补，合计覆盖全部测试文件。
 
 ## 建议人工验收
 

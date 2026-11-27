@@ -8,7 +8,8 @@
   - 范围：新增 `BLANK_RUN_ENDPOINT_RETIRED` 开关；`/run` 统一带
     `Deprecation: true`，开关打开时在读取任务前 410，不创建 run/事件；
     `/start` + `GET /run` 保持可用。
-  - 验证：开关解析 + 410 + 异步入口 **24 passed**。
+  - 验证：开关解析 + 410 + 异步入口 **24 passed**；分段全量合计
+    **5168 passed / 24 skipped / 3 deselected**。
   - 未做：未删除路由；前端/CLI/evals 未迁移。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-03b-claude.md`
 - [ ] **ARCH-07b：团队轮重启自动续跑** — **READY_FOR_QA**
