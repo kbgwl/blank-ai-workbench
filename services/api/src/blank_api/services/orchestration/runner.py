@@ -15,7 +15,7 @@ from dataclasses import replace
 
 import anyio
 from fastapi import Request
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 
 from blank_api.api.errors import ApiError
 from blank_api.api.routes.projects import load_project
@@ -40,6 +40,7 @@ from blank_api.services.agent.dispatch import (
     explain,
     route,
 )
+from blank_api.services.agent.checkpoints import thread_id_for
 from blank_api.services.agent.evidence import approval_is_expired
 from blank_api.services.agent.events import EventRecorder
 from blank_api.services.agent.background_policy import (
@@ -64,6 +65,8 @@ from blank_api.services.features import is_enabled
 from blank_api.services.models.registry import build_adapter
 from blank_api.services.models.routing import FallbackAdapter
 from blank_api.services.plan import criteria_text, normalize_criteria, normalize_goal
+from blank_api.services.sandbox import docker_probe
+from blank_api.services.sandbox.tiers import UnknownTier, resolve_tier
 from blank_api.services.settings import SettingsStore, quiet_hours_active
 from blank_api.services.uploads import UploadStore, load_attachments_for
 
@@ -258,23 +261,32 @@ async def _record_dispatch(db: DbSession, task: Task) -> None:
     )
 
 
-async def _record_run_failure(task_id: str, run_id: str, error: BaseException) -> None:
+async def _record_run_failure(
+    task_id: str, run_id: str, error: BaseException, trace_id: str = ""
+) -> None:
     """把「跑不起来」写进事件流和任务状态。
 
     之前这里只把 agent_runs 标成 failed，任务自己停在 queued、事件流里一条都没有——
     界面上就是「输入之后没有任何返回」，用户既看不到原因也点不动。凡是异常都必须
     变成一条 task.failed 事件 + failed 状态。
+
+    ``trace_id``：同步入口的 run_request 用的是可读键 ``task:<id>:attempt:N``，
+    而 run 行的 uuid 是另一条身份。runtime 收尾时按前者写 task.failed（带
+    code/terminal），这里必须按两者都查一遍，才不会再补一条没有终态码的覆盖它。
     """
     message = str(error) or error.__class__.__name__
     detail = "".join(traceback.format_exception(type(error), error, error.__traceback__))[-4000:]
     try:
         # runtime 正常收尾时自己就会写 task.failed（带 reason），别写第二条。
+        identities = [AgentEvent.run_id == run_id]
+        if trace_id:
+            identities.append(AgentEvent.run_id == trace_id)
         async with get_session_factory()() as session:
             already = (
                 await session.execute(
                     select(AgentEvent.id).where(
                         AgentEvent.task_id == task_id,
-                        AgentEvent.run_id == run_id,
+                        or_(*identities),
                         AgentEvent.type == "task.failed",
                     )
                 )
@@ -561,7 +573,9 @@ async def _execute_claimed_run(
         status = "failed"
         failure = error
         log.exception("任务执行失败 task=%s run=%s", run_request.task_id, run_id)
-        await _record_run_failure(run_request.task_id, run_id, error)
+        await _record_run_failure(
+            run_request.task_id, run_id, error, str(run_request.run_id or "")
+        )
     finally:
         lease_task.cancel()
         if not execute.done():
@@ -581,7 +595,9 @@ async def _execute_claimed_run(
     except Exception as error:
         # 收尾失败会让任务永远停在 queued（界面一直转圈），必须留下痕迹并强行置终态
         log.exception("收尾写库失败 run=%s", run_id)
-        await _record_run_failure(run_request.task_id, run_id, error)
+        await _record_run_failure(
+            run_request.task_id, run_id, error, str(run_request.run_id or "")
+        )
 
     if failure is not None and reraise:
         raise failure
@@ -984,6 +1000,31 @@ async def launch_task(
     )
 
 
+async def _ensure_sandbox_available(run_request: RunRequest) -> None:
+    """装配层先判沙箱档位；不可用就整任务拒绝，不能先建 run 再失败。
+
+    与 ``AgentRuntime._prepare`` 同一口径：派发快照里的档位优先，其次本次请求，
+    最后才是设置默认。把这一步放在入队之前，才能保住「被拒的任务一步没走」——
+    否则队列里会先出现 run.created，再补一条 task.failed。
+    """
+    pinned = str((run_request.dispatch or {}).get("sandbox_tier") or "").strip()
+    settings = SettingsStore().read_layered(run_request.root).settings
+    requested = pinned or run_request.sandbox_tier or str(
+        (settings.get("sandbox") or {}).get("default_tier") or ""
+    )
+    try:
+        await docker_probe.ensure_fresh()
+        sandbox = resolve_tier(requested, strict=True)
+    except UnknownTier as exc:
+        raise ApiError(code="sandbox_tier_invalid", message=str(exc), status_code=422) from None
+    if not sandbox.available:
+        raise ApiError(
+            code="sandbox_tier_unavailable",
+            message=sandbox.notice,
+            status_code=409,
+        )
+
+
 async def prepare_inline_run(
     db: DbSession,
     task: Task,
@@ -998,8 +1039,11 @@ async def prepare_inline_run(
     """
     task_id = task.id
     run_request = await _run_request(db, task, payload, request)
+    await _ensure_sandbox_available(run_request)
     run = await enqueue_run(db, task_id, payload.model_dump(mode="json"))
-    run_request.run_id = run.id
+    # 同步入口沿用旧的可读键 ``task:<id>:attempt:N``：用量账、审批身份与检查点
+    # 都按这个键归属；run 行自己的 uuid 只用于队列认领与租约。
+    run_request.run_id = thread_id_for(task_id, run.attempt_no)
     task.status = "queued"
     await db.commit()
     recorder = EventRecorder(get_session_factory(), task_id)

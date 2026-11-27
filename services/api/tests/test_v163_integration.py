@@ -239,13 +239,12 @@ async def test_status_exposes_structured_evidence_after_a_finished_run(
     status = (await env.client.get(f"{API}/tasks/{task_id}/status")).json()
     assert status["task_id"] == task_id
     assert status["status"] == "succeeded"
-    # 前台 `/run` 不建 run 行（AgentRun 只在 queue.enqueue_run 里创建），所以这里如实是 null。
-    # 后台任务那条链由上一个用例覆盖：它有 run_id / worker_id / trigger_id。
-    assert status["run_id"] is None
+    # 前台 `/run` 也走 AgentRun 队列（ARCH-03）：run 行由 prepare_inline_run 创建，
+    # 因此这里能读到 run_id 与心跳；后台任务链路由上一个用例覆盖。
+    assert status["run_id"], "同步入口也必须留下 run 记录"
     assert status["snapshot_id"], "必须带派发快照 id"
     assert status["current_step"] >= 1
-    # 同前台口径：没有 run 行就没有心跳可读。后台任务的心跳由上一个用例覆盖。
-    assert status["last_heartbeat"] is None
+    assert status["last_heartbeat"] is not None
     # 最后事件是真正最后一条（收尾之后还可能有记忆固化这类事件），不是只看类型猜。
     assert status["last_event"]["type"]
     assert status["last_event"]["at"]

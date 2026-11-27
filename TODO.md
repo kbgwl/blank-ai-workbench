@@ -4,11 +4,15 @@
 
 ## 进行中 / 待验收
 
-- [ ] **ARCH-03a：/run 收敛到队列执行路径** — **READY_FOR_QA（全量待复跑）**
+- [ ] **ARCH-03a：/run 收敛到队列执行路径** — **READY_FOR_QA**
   - 范围：新增 `prepare_inline_run` / `execute_inline_run`；`/run` 改为
     入队 → `claim_run` → 与 worker 共用 `_execute_claimed_run`；对外协议不变。
-    `_execute_claimed_run` 返回 evidence，同步入口 `reraise=True`。
-  - 验证：导入检查通过；定向 **216 passed**；全量被系统因内存不足停止，未完成。
+    `_execute_claimed_run` 返回 evidence，同步入口 `reraise=True`；入队前做
+    沙箱档位预检，同步入口保留 `task:<id>:attempt:N` 可读键，失败事件按
+    run uuid + trace 键去重。
+  - 验证：定向 **237 passed**；分段全量 A **2003 passed / 3 deselected** +
+    B **3161 passed / 24 skipped**，合计 **5164 passed / 24 skipped /
+    3 deselected**。
   - 未做：未删除 `/run` 路由；团队子任务仍走内存（ARCH-07）；dispatch_snapshot
     单一真源未完全收口。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-03a-claude.md`
