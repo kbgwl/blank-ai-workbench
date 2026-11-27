@@ -4,6 +4,12 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02f：审查范围与 done_when 对账外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/review.py`，移出 `_review_scope_detail`、
+    `_review_scope`、`_same_criterion`、`_review_done_when`；graph.py 保留同名导入。
+  - 验证：导入检查通过；审查/交付相关 **64 passed**。
+  - 未做：`review_result_node`、AgentState/AgentSession、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02f-claude.md`
 - [ ] **ARCH-02 系列收口（a–e 切片）** — **READY_FOR_QA**
   - 范围：parsing / prompts / git_scope / claims / validation_facts 五块纯逻辑
     移出 graph.py；旧导入路径保留。
