@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02d：校验事实与虚假声称剥离外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
+  - 范围：新增 `services/agent/claims.py`，移出 `_VERIFY_CLAIM_RE`、
+    `_validation_fact`、`_strip_verify_claims`、`_enforce_validation_claim`；
+    graph.py 保留同名导入，`_enforce_no_false_claim` 仍在 graph。
+  - 验证：导入检查通过；校验/交付声称相关 **75 passed**；全量待 ARCH-02 收口。
+  - 未做：动作声称对账、AgentState/AgentSession、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02d-claude.md`
 - [ ] **ARCH-02c：git 审查范围与暂存区判定外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
   - 范围：新增 `services/agent/git_scope.py`，移出 `_in_scratchpad`、
     `_git_text`、`_git_path_list`、`_git_base_sha`、`_scope_relative`、
