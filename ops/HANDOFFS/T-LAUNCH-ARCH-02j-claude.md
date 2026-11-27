@@ -30,7 +30,9 @@
 |---|---|---|
 | `import graph` / `import gates` | **imports_ok** | 再导出对象同一 |
 | `test_goal_checks_v490 + test_ui_delivery_gate_v492 + test_page_check_v478 + test_validation_gate + test_autorepair_verdict_v112 + test_product_gaps_ui_v166 + test_delivery_unverified_v479` | **101 passed** | 机器判据、前端闸门、修复回路 |
-| 全量 | 未跑（本切片为门禁外移） | — |
+| 分段全量 A–L | **2003 passed / 3 deselected** | 09:14，`logs/pytest-arch02j-a-2026-11-27.log` |
+| 分段全量 M–Z | **3161 passed / 24 skipped** | 10:10，`logs/pytest-arch02j-b-2026-11-27.log` |
+| 合计 | **5164 passed / 24 skipped / 3 deselected** | 与历史全量口径一致 |
 
 ## 风险与需要审查的点
 
@@ -38,7 +40,7 @@
   `ui_gate` 与 `ui_smoke`，无反向依赖，无循环导入。
 - **行为逐字保留**：状态字段、事件类型、修复轮次计数与提示文案均未改。
 - **graph.py 仍很大**：不要据此宣称完整 ARCH-02 拆分完成。
-- **全量未跑**：本轮改动后建议再跑一次分段全量。
+- **全量为分段执行**：两段文件集互补，合计覆盖全部测试文件。
 
 ## 建议人工验收
 

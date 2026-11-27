@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-02j（验证门禁外移）**
-- 状态：**READY_FOR_QA（h/i 全量已通过；j 待全量复核）**
+- 状态：**READY_FOR_QA（全量已通过）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–j 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -18,6 +18,9 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-27 ARCH-02j 分段全量回归（Claude）**：两段合计
+    **5164 passed / 24 skipped / 3 deselected**（A 2003，09:14；B 3161，
+    10:10；`logs/pytest-arch02j-a/b-2026-11-27.log`）。
   - **2026-11-27 ARCH-02j 验证门禁外移（Claude）**：新增
     `services/agent/gates.py`，移出 `MAX_REPAIR_ROUNDS`、`_MACHINE_CHECK_TYPES`、
     `_apply_goal_checks`、`_apply_ui_verification_gate`；graph.py 保留同名导入。

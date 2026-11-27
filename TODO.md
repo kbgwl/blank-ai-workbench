@@ -8,7 +8,8 @@
   - 范围：新增 `services/agent/gates.py`，移出 `MAX_REPAIR_ROUNDS`、
     `_MACHINE_CHECK_TYPES`、`_apply_goal_checks`、`_apply_ui_verification_gate`；
     graph.py 保留同名导入。
-  - 验证：导入检查通过；门禁/修复/交付相关 **101 passed**。
+  - 验证：导入检查通过；门禁/修复/交付相关 **101 passed**；分段全量合计
+    **5164 passed / 24 skipped / 3 deselected**（含本切片）。
   - 未做：`run_validation_node`、审批门/问题门、AgentState/AgentSession、
     各节点仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02j-claude.md`
