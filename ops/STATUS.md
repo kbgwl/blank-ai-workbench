@@ -1,13 +1,13 @@
 # 项目状态
 
 - 更新：2026-11-27
-- 当前任务：**ARCH-01e（launch/recover 外移，ARCH-01 收口）**
-- 状态：**READY_FOR_QA**（最终全量 **5164 passed / 0 failed / 24 skipped /
+- 当前任务：**ARCH-04（AgentRun 1:N，保留每次执行历史）**
+- 状态：**READY_FOR_QA**（全量 **5164 passed / 0 failed / 24 skipped /
   3 deselected**，排除 3 项 browser 环境红）
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
-- 说明：Step 1（1A/1B/ARCH-06b）、ARCH-05、ARCH-01a–e 已完成；
-  tasks.py 2665→1513 行，launch/recover/审批补偿已移到 runner。
-- 开发交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-01e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-05-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-06b-claude.md`、`ops/HANDOFFS/T-LAUNCH-1B-claude.md`、`ops/HANDOFFS/T-LAUNCH-1A-claude.md`、`ops/HANDOFFS/T-R2-07-claude.md`、`ops/HANDOFFS/T-R2-06-claude.md`、`ops/HANDOFFS/T-R2-05-claude.md`、`ops/HANDOFFS/T-R2-04-claude.md`、`ops/HANDOFFS/T-R2-03-claude.md`、`ops/HANDOFFS/T-R2-02-claude.md`、`ops/HANDOFFS/T-R2-01-claude.md`、`ops/HANDOFFS/T-BA-claude.md`、`ops/HANDOFFS/E12-workspace-scope.md`、`ops/HANDOFFS/E11-anti-ai-style.md`、`ops/HANDOFFS/E10-model-picker.md`、`ops/HANDOFFS/E/E9-daily-benchmark.md`、`ops/HANDOFFS/E/E8-daily-codex.md`、`ops/HANDOFFS/D/D11-panel-slim.md`
+- 说明：Step 1、ARCH-05、ARCH-01a–e 已完成；ARCH-04 新增 `attempt_no`、
+  迁移 0038、`latest_run`，重试/恢复不再覆盖旧 run。
+- 开发交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-04-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-05-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-06b-claude.md`、`ops/HANDOFFS/T-LAUNCH-1B-claude.md`、`ops/HANDOFFS/T-LAUNCH-1A-claude.md`、`ops/HANDOFFS/T-R2-07-claude.md`、`ops/HANDOFFS/T-R2-06-claude.md`、`ops/HANDOFFS/T-R2-05-claude.md`、`ops/HANDOFFS/T-R2-04-claude.md`、`ops/HANDOFFS/T-R2-03-claude.md`、`ops/HANDOFFS/T-R2-02-claude.md`、`ops/HANDOFFS/T-R2-01-claude.md`、`ops/HANDOFFS/T-BA-claude.md`、`ops/HANDOFFS/E12-workspace-scope.md`、`ops/HANDOFFS/E11-anti-ai-style.md`、`ops/HANDOFFS/E10-model-picker.md`、`ops/HANDOFFS/E/E9-daily-benchmark.md`、`ops/HANDOFFS/E/E8-daily-codex.md`、`ops/HANDOFFS/D/D11-panel-slim.md`
 - 报告：`data/batch-archive-managing-1440.png`、`data/batch-archive-archived-1440.png`、`data/model-filter-only-configured.png`、`data/e11-daily-default.png`、`data/e10-panel-clean.png`
 - E 盘绑定：基准工作区 `.bench-tmp/`、pytest TEMP `.tmp-test/`、后端 TEMP `.tmp/`、
   桌面壳/dev 子进程 TEMP `E:\env\blank-tmp`、UV 缓存 `E:\env\uv-cache`；
@@ -17,6 +17,14 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-27 ARCH-04 AgentRun 1:N（Claude）**：新增 `attempt_no` 与
+    `uq_agent_runs_task_attempt`，迁移 0038；`latest_run` 取最新执行，
+    `enqueue_run` 终态后新建 attempt、不覆盖旧行，并发冲突经 savepoint 转 409。
+    临时 SQLite 迁移 upgrade/downgrade/upgrade 通过，schema agreement 通过；
+    定向 **63 + 35 passed**；全量（排除 3 项 browser 环境红）
+    **5164 passed / 24 skipped / 3 deselected**（16:39，
+    `logs/pytest-arch04-2026-11-27.log`）。
+    交接单 `ops/HANDOFFS/T-LAUNCH-ARCH-04-claude.md`。
   - **2026-11-27 ARCH-01e launch/recover 外移（Claude）**：`launch_task`、
     `_enqueue_and_maybe_run`、`_defer_*`、`recover_pending_runs`、
     `_launch_resume`、`recover_orphan_approvals` 等移到
@@ -405,12 +413,12 @@
   - 会话永久删除（AgentEvent/AgentCheckpoint/SearchDoc）已修复，测试 23 passed；
     今日测试会话已永久清理。
 - 下一步：
-  1. 人工验收 ARCH-01a–e/ARCH-05/ARCH-06b：真机创建任务、失败/通知、
-     并发两条任务、外键级联删除；非提权终端复跑全量确认 0 failed。
-  2. 继续 Phase 2：ARCH-04（AgentRun 1:N）、ARCH-02（拆 graph.py）、
-     ARCH-03（统一入口）、ARCH-07（团队任务入库）；ARCH-01 剩余路由可继续
-     往 `<400 行` 拆。
-  3. browser_probe 残留已修，后续全量不再需要人工清 Chrome。
+  1. 人工验收 ARCH-01a–e/ARCH-04/ARCH-05/ARCH-06b：真机创建任务、失败/通知、
+     重试历史、并发两条任务、外键级联删除；非提权终端复跑全量确认 0 failed。
+  2. 继续 Phase 2：ARCH-02（拆 graph.py）、ARCH-03（统一入口）、
+     ARCH-07（团队任务入库）；ARCH-01 剩余路由可继续往 `<400 行` 拆。
+  3. 前端补 run 历史列表与 `attempt_no` 展示；旧 run 清理策略另开卡。
+  4. browser_probe 残留已修，后续全量不再需要人工清 Chrome。
 - 未处理：
   - ARCH-05/ARCH-06b 真机并发与外键级联删除验收未做；全量已验证。
   - `browser_check` 3 个真跑用例在提权 pytest 下仍为环境红；进程残留已修。

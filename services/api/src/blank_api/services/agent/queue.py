@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from sqlalchemy import or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from blank_api.api.errors import ApiError
@@ -19,23 +20,52 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+async def latest_run(db: AsyncSession, task_id: str) -> AgentRun | None:
+    """这条任务最近一次执行。历史行保留，取最新的 attempt_no。"""
+    return (
+        await db.execute(
+            select(AgentRun)
+            .where(AgentRun.task_id == task_id)
+            .order_by(AgentRun.attempt_no.desc(), AgentRun.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
 async def enqueue_run(db: AsyncSession, task_id: str, request_payload: dict | None = None) -> AgentRun:
-    existing = (await db.execute(select(AgentRun).where(AgentRun.task_id == task_id))).scalar_one_or_none()
-    if existing is not None:
-        if existing.status not in TERMINAL_RUN_STATES:
-            raise ApiError(code="task_running", message="任务已经有运行中的 Run", status_code=409)
-        existing.status = "queued"
-        existing.worker_id = ""
-        existing.lease_expires_at = None
-        existing.attempts = 0
-        existing.request_payload = dict(request_payload or existing.request_payload or {})
-        await db.flush()
-        return existing
-    run = AgentRun(
-        id=str(uuid4()), task_id=task_id, status="queued", request_payload=dict(request_payload or {})
+    """给任务排一次新的执行；同一时刻仍只允许一条 queued/running。
+
+    历史行不再被覆盖：上一次执行已经终态时新建一条 ``attempt_no + 1`` 的行，
+    审计、账单和每次执行的入参都留得下来。唯一约束 ``(task_id, attempt_no)``
+    是最后一道防线；并发入队撞上它时转成 409，而不是把数据库异常甩给调用方。
+    """
+    latest = await latest_run(db, task_id)
+    if latest is not None and latest.status not in TERMINAL_RUN_STATES:
+        raise ApiError(code="task_running", message="任务已经有运行中的 Run", status_code=409)
+    attempt_no = int(latest.attempt_no or 0) + 1 if latest is not None else 1
+    payload = dict(
+        (request_payload if request_payload is not None else (latest.request_payload if latest else {}))
+        or {}
     )
-    db.add(run)
-    await db.flush()
+    run = AgentRun(
+        id=str(uuid4()),
+        task_id=task_id,
+        attempt_no=attempt_no,
+        status="queued",
+        request_payload=payload,
+    )
+    try:
+        # 用 savepoint 接住并发入队的唯一约束冲突：外层事务里可能还有
+        # 任务状态等未提交改动，不能整段 rollback。
+        async with db.begin_nested():
+            db.add(run)
+            await db.flush()
+    except IntegrityError as error:
+        if "uq_agent_runs_task_attempt" not in str(error.orig):
+            raise
+        raise ApiError(
+            code="task_running", message="任务已经有运行中的 Run", status_code=409
+        ) from None
     return run
 
 

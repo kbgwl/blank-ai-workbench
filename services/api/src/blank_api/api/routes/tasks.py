@@ -80,6 +80,7 @@ from blank_api.services.agent.queue import (
     claim_run,
     enqueue_run,
     finish_run,
+    latest_run,
     renew_run,
 )
 from blank_api.services.agent.router import candidate_from_provider
@@ -508,15 +509,14 @@ async def delete_task(task_id: str, db: DbSession) -> Response:
 @router.get("/tasks/{task_id}/run")
 async def get_task_run(task_id: str, db: DbSession) -> dict:
     await load_task(db, task_id)
-    run = (
-        await db.execute(select(AgentRun).where(AgentRun.task_id == task_id))
-    ).scalar_one_or_none()
+    run = await latest_run(db, task_id)
     if run is None:
         return {"task_id": task_id, "status": "not_started", "attempts": 0}
     lease = run.lease_expires_at
     return {
         "id": run.id,
         "task_id": run.task_id,
+        "attempt_no": run.attempt_no,
         "status": run.status,
         "worker_id": run.worker_id,
         "attempts": run.attempts,
@@ -1024,9 +1024,7 @@ async def _decide_approval_locked(
     }
     # 重建恢复入参：沿用这条 run 原来的请求快照（provider / 模式 / 场景都在里面），
     # 只把审批决定换成这一次的。普通 run 的 payload 绝不会带上旧决定。
-    existing_run = (
-        await db.execute(select(AgentRun).where(AgentRun.task_id == task_id))
-    ).scalar_one_or_none()
+    existing_run = await latest_run(db, task_id)
     base_payload = dict(existing_run.request_payload or {}) if existing_run is not None else {}
     base_payload.pop("resume_decision", None)
     if payload.provider_id:
@@ -1069,11 +1067,7 @@ async def _decide_approval_locked(
         # 补偿扫描（另一个进程）刚好先入了队：决定已经生效，按已提交返回，
         # 不能再报一次错让用户以为没批上。
         async with get_session_factory()() as check_session:
-            existing = (
-                await check_session.execute(
-                    select(AgentRun).where(AgentRun.task_id == task_id)
-                )
-            ).scalar_one_or_none()
+            existing = await latest_run(check_session, task_id)
         if existing is None or existing.status not in ("queued", "running"):
             raise
         queued = {
@@ -1334,9 +1328,7 @@ async def cancel_task(task_id: str, db: DbSession) -> TaskOut:
 
 async def _stored_run_payload(db: DbSession, task_id: str) -> TaskRunIn:
     """恢复/重试要沿用这条任务当时的运行参数，不能用今天设置页里的默认值。"""
-    run = (
-        await db.execute(select(AgentRun).where(AgentRun.task_id == task_id))
-    ).scalar_one_or_none()
+    run = await latest_run(db, task_id)
     raw = dict(run.request_payload or {}) if run is not None else {}
     try:
         return TaskRunIn.model_validate(raw)
@@ -1362,9 +1354,7 @@ async def pause_task(task_id: str, db: DbSession) -> TaskOut:
     if task.status == "paused":
         return TaskOut.model_validate(task)
     task.status = "paused"
-    run = (
-        await db.execute(select(AgentRun).where(AgentRun.task_id == task_id))
-    ).scalar_one_or_none()
+    run = await latest_run(db, task_id)
     if run is not None and run.status not in ("succeeded", "failed", "cancelled"):
         # 释放租约：暂停期间不允许别的 worker 把它领走继续跑。
         run.status = "paused"
@@ -1460,9 +1450,7 @@ async def task_status(task_id: str, db: DbSession) -> dict:
     用量 / 审批 / 改动指纹读成一份结构化快照，缺哪项就显式给 null。
     """
     task = await load_task(db, task_id)
-    run = (
-        await db.execute(select(AgentRun).where(AgentRun.task_id == task_id))
-    ).scalar_one_or_none()
+    run = await latest_run(db, task_id)
     trigger = (
         await db.execute(
             select(AgentTrigger)

@@ -54,6 +54,7 @@ from blank_api.services.agent.queue import (
     claim_run,
     enqueue_run,
     finish_run,
+    latest_run,
     renew_run,
 )
 from blank_api.services.agent.router import candidate_from_provider
@@ -1212,9 +1213,7 @@ async def _launch_resume(task_id: str, decision: dict, *, start_runner: bool = T
             task = await session.get(Task, task_id)
             if task is None or task.status != "waiting_approval":
                 return False
-            existing_run = (
-                await session.execute(select(AgentRun).where(AgentRun.task_id == task_id))
-            ).scalar_one_or_none()
+            existing_run = await latest_run(session, task_id)
             if existing_run is not None and existing_run.status not in TERMINAL_RUN_STATES:
                 return False
             base_payload = (

@@ -4,6 +4,15 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-04：AgentRun 1:N，保留每次执行历史** — **READY_FOR_QA**
+  - 范围：`attempt_no` + `uq_agent_runs_task_attempt`；迁移 0038；
+    `latest_run`；`enqueue_run` 不再覆盖旧行；所有按 task 取单条查询改最新；
+    `GET /tasks/{id}/run` 返回 `attempt_no`。
+  - 验证：临时 SQLite 迁移 upgrade/downgrade/upgrade 通过；schema agreement
+    通过；定向 **63 + 35 passed**；全量（排除 3 项 browser 环境红）
+    **5164 passed / 24 skipped / 3 deselected**（16:39）。
+  - 未做：前端 run 历史列表、旧 run 清理策略、MySQL/PG 真机迁移。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-04-claude.md`
 - [ ] **ARCH-01e：launch/recover 外移（ARCH-01 收口）** — **READY_FOR_QA**
   - 范围：`_enqueue_and_maybe_run`、`launch_task`、`_defer_*`、
     `recover_pending_runs`、`_launch_resume`、`recover_orphan_approvals`、

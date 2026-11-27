@@ -97,7 +97,12 @@ async def _task_status(task_id: str) -> str:
 async def _run_row(task_id: str) -> AgentRun | None:
     async with get_session_factory()() as session:
         return (
-            await session.execute(select(AgentRun).where(AgentRun.task_id == task_id))
+            await session.execute(
+                select(AgentRun)
+                .where(AgentRun.task_id == task_id)
+                .order_by(AgentRun.attempt_no.desc())
+                .limit(1)
+            )
         ).scalar_one_or_none()
 
 

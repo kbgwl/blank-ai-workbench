@@ -109,21 +109,38 @@ async def test_two_pending_cards_never_cross_wire(env, workspace):  # noqa: F811
 # --------------------------------------------------------------------------- #
 
 
-async def test_a_task_never_owns_two_runs(env, workspace):  # noqa: F811
-    """同一 task 二次入队必须复用/拒绝，绝不能多插一行 AgentRun。"""
+async def test_a_task_keeps_one_active_run_and_keeps_history(env, workspace):  # noqa: F811
+    """同一时刻只允许一条 active；终态后重试保留旧行，attempt_no 递增。"""
     task_id = f"task-final-{uuid4().hex[:12]}"
     await _seed_task(task_id)
     async with get_session_factory()() as session:
         run = await enqueue_run(session, task_id, {"from": "first"})
         run_id = run.id
+        assert run.attempt_no == 1
         with pytest.raises(ApiError) as caught:
             await enqueue_run(session, task_id, {"from": "second"})
         assert caught.value.code == "task_running", caught.value
+        # 第一次执行结束：允许再来一次，但不能覆盖旧行。
+        run = await session.get(AgentRun, run_id)
+        assert run is not None
+        run.status = "succeeded"
+        run.lease_expires_at = None
+        await session.commit()
+
+    async with get_session_factory()() as session:
+        second = await enqueue_run(session, task_id, {"from": "third"})
+        assert second.attempt_no == 2
         rows = (
-            await session.execute(select(AgentRun).where(AgentRun.task_id == task_id))
+            await session.execute(
+                select(AgentRun)
+                .where(AgentRun.task_id == task_id)
+                .order_by(AgentRun.attempt_no)
+            )
         ).scalars().all()
-        assert len(rows) == 1, rows
-        assert rows[0].id == run_id, "第二次入队换了新 run"
+        assert [row.attempt_no for row in rows] == [1, 2], rows
+        assert rows[0].id == run_id, "新一次执行覆盖了旧行"
+        assert rows[1].id == second.id
+        assert rows[1].status == "queued"
         await session.rollback()
 
 
