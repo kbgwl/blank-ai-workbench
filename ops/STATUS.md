@@ -1,8 +1,8 @@
 # 项目状态
 
 - 更新：2026-11-27
-- 当前任务：**ARCH-07b（团队轮重启自动续跑）**
-- 状态：**READY_FOR_QA（全量已通过）**
+- 当前任务：**ARCH-03b（同步 /run 退役开关）**
+- 状态：**READY_FOR_QA（07b 全量已通过；03b 待全量复核）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -10,7 +10,7 @@
   ARCH-03a 已把 `/run` 收敛到队列执行路径；ARCH-07a/07b 已让团队发言落
   AgentRun、统一执行并支持重启自动续跑。节点与 AgentState/AgentSession 仍在
   原文件，深度拆分另开卡。
-- 开发交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-07b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02l-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02k-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-07a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02j-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02i-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02h-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-03a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02g-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02f-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-04-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-05-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-06b-claude.md`、`ops/HANDOFFS/T-LAUNCH-1B-claude.md`、`ops/HANDOFFS/T-LAUNCH-1A-claude.md`、`ops/HANDOFFS/T-R2-07-claude.md`、`ops/HANDOFFS/T-R2-06-claude.md`、`ops/HANDOFFS/T-R2-05-claude.md`、`ops/HANDOFFS/T-R2-04-claude.md`、`ops/HANDOFFS/T-R2-03-claude.md`、`ops/HANDOFFS/T-R2-02-claude.md`、`ops/HANDOFFS/T-R2-01-claude.md`、`ops/HANDOFFS/T-BA-claude.md`、`ops/HANDOFFS/E12-workspace-scope.md`、`ops/HANDOFFS/E11-anti-ai-style.md`、`ops/HANDOFFS/E10-model-picker.md`、`ops/HANDOFFS/E/E9-daily-benchmark.md`、`ops/HANDOFFS/E/E8-daily-codex.md`、`ops/HANDOFFS/D/D11-panel-slim.md`
+- 开发交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-03b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-07b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02l-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02k-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-07a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02j-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02i-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02h-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-03a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02g-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02f-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-04-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-05-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-06b-claude.md`、`ops/HANDOFFS/T-LAUNCH-1B-claude.md`、`ops/HANDOFFS/T-LAUNCH-1A-claude.md`、`ops/HANDOFFS/T-R2-07-claude.md`、`ops/HANDOFFS/T-R2-06-claude.md`、`ops/HANDOFFS/T-R2-05-claude.md`、`ops/HANDOFFS/T-R2-04-claude.md`、`ops/HANDOFFS/T-R2-03-claude.md`、`ops/HANDOFFS/T-R2-02-claude.md`、`ops/HANDOFFS/T-R2-01-claude.md`、`ops/HANDOFFS/T-BA-claude.md`、`ops/HANDOFFS/E12-workspace-scope.md`、`ops/HANDOFFS/E11-anti-ai-style.md`、`ops/HANDOFFS/E10-model-picker.md`、`ops/HANDOFFS/E/E9-daily-benchmark.md`、`ops/HANDOFFS/E/E8-daily-codex.md`、`ops/HANDOFFS/D/D11-panel-slim.md`
 - 报告：`data/batch-archive-managing-1440.png`、`data/batch-archive-archived-1440.png`、`data/model-filter-only-configured.png`、`data/e11-daily-default.png`、`data/e10-panel-clean.png`
 - E 盘绑定：基准工作区 `.bench-tmp/`、pytest TEMP `.tmp-test/`、后端 TEMP `.tmp/`、
   桌面壳/dev 子进程 TEMP `E:\env\blank-tmp`、UV 缓存 `E:\env\uv-cache`；
@@ -20,6 +20,10 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-27 ARCH-03b /run 退役开关（Claude）**：新增
+    `BLANK_RUN_ENDPOINT_RETIRED`；`/run` 带 `Deprecation: true`，开关打开时
+    读取任务前 410，不建 run/事件；`/start` 保持可用。定向 **24 passed**。
+    交接单 `ops/HANDOFFS/T-LAUNCH-ARCH-03b-claude.md`。
   - **2026-11-27 ARCH-07b 分段全量回归（Claude）**：两段合计
     **5166 passed / 24 skipped / 3 deselected**（A 2003，10:05；B 3163，
     11:14；`logs/pytest-arch07b-a/b-2026-11-27.log`）。
@@ -519,8 +523,8 @@
   - 会话永久删除（AgentEvent/AgentCheckpoint/SearchDoc）已修复，测试 23 passed；
     今日测试会话已永久清理。
 - 下一步：
-  1. 剩余大项：废弃 `/run` 兼容路由、Prompt 三层按需加载、graph 节点/
-     AgentState 深度拆分、RepoMap/LSP、Subagent 持久化；建议逐项立卡。
+  1. 迁移 evals/scripts 到 `/start` + 轮询后再考虑删除 `/run`；
+     下一项建议 Prompt 三层按需加载（需先定评测口径）。
   2. 人工验收 ARCH-01a–e/ARCH-04/ARCH-05/ARCH-06b：真机创建任务、失败/通知、
      重试历史、并发两条任务、外键级联删除；非提权终端复跑全量确认 0 failed。
   3. 继续 Phase 2：ARCH-03（统一入口）、ARCH-07（团队任务入库）；

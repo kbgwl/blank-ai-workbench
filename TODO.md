@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-03b：同步 `/run` 退役开关** — **READY_FOR_QA**
+  - 范围：新增 `BLANK_RUN_ENDPOINT_RETIRED` 开关；`/run` 统一带
+    `Deprecation: true`，开关打开时在读取任务前 410，不创建 run/事件；
+    `/start` + `GET /run` 保持可用。
+  - 验证：开关解析 + 410 + 异步入口 **24 passed**。
+  - 未做：未删除路由；前端/CLI/evals 未迁移。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-03b-claude.md`
 - [ ] **ARCH-07b：团队轮重启自动续跑** — **READY_FOR_QA**
   - 范围：团队入队快照补齐重建字段；`recover_interrupted_rounds` 跳过有在途
     run 的轮次；runner/worker 从 payload 重建 RunRequest，执行后

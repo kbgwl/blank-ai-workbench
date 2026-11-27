@@ -584,8 +584,35 @@ async def restore_task_snapshot(task_id: str, snapshot_id: str, db: DbSession) -
     }
 
 
+def run_endpoint_retired() -> bool:
+    """部署是否已经停用同步 `/run` 路由。
+
+    默认关闭，保持老客户端可用；置 ``BLANK_RUN_ENDPOINT_RETIRED=1`` 后该路由
+    返回 410，调用方应改用 ``POST /tasks/{id}/start`` + ``GET /tasks/{id}/run``
+    轮询。这样迁移可以按部署推进，不必等所有脚本同时改完。
+    """
+    raw = (os.environ.get("BLANK_RUN_ENDPOINT_RETIRED") or "").strip().lower()
+    return raw in ("1", "true", "yes", "on")
+
+
 @router.post("/tasks/{task_id}/run")
-async def run_task(task_id: str, payload: TaskRunIn, request: Request, db: DbSession) -> dict:
+async def run_task(
+    task_id: str,
+    payload: TaskRunIn,
+    request: Request,
+    response: Response,
+    db: DbSession,
+) -> dict:
+    response.headers["Deprecation"] = "true"
+    if run_endpoint_retired():
+        raise ApiError(
+            code="run_endpoint_retired",
+            message=(
+                "POST /tasks/{id}/run 已停用；请改用 POST /tasks/{id}/start 入队，"
+                "并用 GET /tasks/{id}/run 轮询结果"
+            ),
+            status_code=410,
+        )
     task = await load_task(db, task_id)
     if task.status == "running":
         raise ApiError(code="task_running", message="任务正在执行中", status_code=409)
