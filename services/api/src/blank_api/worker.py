@@ -114,6 +114,10 @@ async def _request_for(run_id: str):
         if task is None:
             return None
         raw_payload = dict(run.request_payload or {})
+        if str(raw_payload.get("origin") or "") == "team":
+            request = await task_routes._team_run_request(raw_payload, task)
+            request.run_id = request.run_id or run.id
+            return request
         resume_decision = raw_payload.get("resume_decision")
         try:
             payload = TaskRunIn.model_validate(raw_payload)
@@ -257,6 +261,13 @@ async def _run_candidate(
             crashed=crashed,
             lease_seconds=LEASE_SECONDS,
         )
+        if request.team_scope:
+            try:
+                from blank_api.services.team import finalize_recovered_team_turn
+
+                await finalize_recovered_team_turn(run_id)
+            except Exception:
+                log.exception("团队轮恢复收尾失败 run=%s", run_id)
     except asyncio.CancelledError:
         # 进程被要求停下：租约留给下一个进程接管
         raise

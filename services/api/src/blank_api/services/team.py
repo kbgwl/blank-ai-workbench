@@ -33,6 +33,7 @@ from blank_api.api.errors import ApiError
 from blank_api.db import get_session_factory
 from blank_api.models.model_provider import ModelProvider, ModelUsage
 from blank_api.models.project import Project, Workspace
+from blank_api.models.run import AgentRun
 from blank_api.models.task import Task
 from blank_api.models.team import (
     TeamBot,
@@ -853,6 +854,24 @@ class TeamOrchestrator:
                         "bot_id": bot_id,
                     },
                     "provider_id": ctx.provider.id,
+                    # 以下字段让重启恢复不必再查群聊上下文：协议与转录已经在
+                    # 这一轮开始时定稿，重跑时照原样重建 RunRequest。
+                    "goal": goal,
+                    "title": title,
+                    "system_instructions": list(system_instructions),
+                    "max_steps": max(1, int(ctx.bot.max_steps or 8)),
+                    "permission_mode": ctx.bot.permission_mode or MODE_DEFAULT,
+                    "sandbox_tier": str(ctx.group.sandbox_tier or ""),
+                    "thread_ref": thread.id,
+                    "team_scope": {
+                        "group_id": ctx.group.id,
+                        "bot_id": ctx.bot.id,
+                        "is_admin": bool(ctx.bot.is_admin),
+                        "project_id": ctx.group.project_id,
+                    },
+                    "memory_source": f"团队·{ctx.group.name}·{ctx.bot.name}",
+                    "run_id": f"team-{round_id}-{message_id}",
+                    "origin_run_id": round_origin(round_id),
                 },
             )
             await session.commit()
@@ -1675,6 +1694,11 @@ async def recover_interrupted_rounds() -> int:
     编排器活在进程内存里，重启后没人会继续推同一个队列；留在 running 会让这个群
     永远「上一轮还没说完」。等待审批的轮次不动：那条路径靠用户点按钮恢复，
     和进程是否重启无关。
+
+    **有在途 AgentRun 的轮次不在这里判死**：ARCH-07b 之后，团队轮的请求快照
+    足以重建 RunRequest，`recover_pending_runs` / 独立 worker 会接着跑完，再由
+    `finalize_recovered_team_turn` 收尾并续推本轮。判死只针对「没有 run 可恢复」
+    的孤儿轮次。
     """
     factory = get_session_factory()
     async with factory() as session:
@@ -1683,9 +1707,17 @@ async def recover_interrupted_rounds() -> int:
                 select(TeamRound).where(TeamRound.status.in_(("running", "cancelling")))
             )
         ).scalars().all()
+        active_task_ids = set(
+            (
+                await session.execute(
+                    select(AgentRun.task_id).where(
+                        AgentRun.status.in_(("queued", "running"))
+                    )
+                )
+            ).scalars().all()
+        )
+        recovered = 0
         for round_row in rows:
-            round_row.status = "failed"
-            round_row.error = "服务重启，本轮讨论已中断，请重新发送消息"
             messages = (
                 await session.execute(
                     select(TeamMessage).where(
@@ -1694,6 +1726,12 @@ async def recover_interrupted_rounds() -> int:
                     )
                 )
             ).scalars().all()
+            if any(message.task_id in active_task_ids for message in messages):
+                # 有 run 能接着跑：留给恢复扫描，不在这里中断。
+                continue
+            recovered += 1
+            round_row.status = "failed"
+            round_row.error = "服务重启，本轮讨论已中断，请重新发送消息"
             for message in messages:
                 message.status = "failed"
                 message.content = "服务重启，这条发言被中断"
@@ -1713,7 +1751,71 @@ async def recover_interrupted_rounds() -> int:
                 )
             )
         await session.commit()
-        return len(rows)
+        return recovered
+
+
+async def finalize_recovered_team_turn(run_id: str, evidence: dict | None = None) -> None:
+    """重启恢复跑完一条团队 AgentRun 后收尾，并把本轮继续推下去。
+
+    ``recover_interrupted_rounds`` 不再判死有在途 run 的轮次；执行侧
+    （进程内恢复或独立 worker）跑完后调用这里：把结果写回 TeamMessage、
+    累计本轮 tokens，然后由一个新的编排器接着推进队列。
+    """
+    factory = get_session_factory()
+    async with factory() as session:
+        run = await session.get(AgentRun, run_id)
+        if run is None:
+            return
+        payload = dict(run.request_payload or {})
+        if str(payload.get("origin") or "") != "team":
+            return
+        team = dict(payload.get("team") or {})
+        round_id = str(team.get("round_id") or "")
+        message_id = team.get("message_id")
+        bot_id = str(team.get("bot_id") or "")
+        if not round_id or message_id is None or not bot_id:
+            return
+        message = await session.get(TeamMessage, int(message_id))
+        round_row = await session.get(TeamRound, round_id)
+        # 已经收尾过的（例如进程内路径先完成）不要重复写。
+        if message is None or round_row is None or message.status != "running":
+            return
+        task = await session.get(Task, message.task_id) if message.task_id else None
+        group = await session.get(TeamGroup, round_row.group_id)
+        workspace_path = ""
+        if group is not None:
+            project = (
+                await session.execute(
+                    select(Project)
+                    .options(selectinload(Project.workspaces))
+                    .where(Project.id == group.project_id)
+                )
+            ).scalar_one_or_none()
+            if project is not None and project.active_workspace is not None:
+                workspace_path = project.active_workspace.path
+        task_id = str(message.task_id or "")
+        error = str(getattr(task, "failure_reason", "") or "") if task is not None else ""
+    if not evidence and task_id:
+        try:
+            evidence = await build_evidence(factory, task_id)
+        except Exception:
+            evidence = {}
+    orchestrator = TeamOrchestrator()
+    outcome = await orchestrator._finalize_turn(
+        round_id,
+        int(message_id),
+        bot_id,
+        evidence or {},
+        error,
+        workspace_path=workspace_path,
+    )
+    if outcome != "ok":
+        return
+    async with factory() as session:
+        current = await session.get(TeamRound, round_id)
+        still_running = current is not None and current.status == "running"
+    if still_running:
+        await orchestrator.schedule(round_id)
 
 
 def valid_permission_mode(value: str | None) -> str:

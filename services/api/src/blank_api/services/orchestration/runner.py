@@ -1224,6 +1224,52 @@ async def _defer_if_needed(db: DbSession, task: Task, payload: TaskRunIn) -> dic
     }
 
 
+async def _team_run_request(raw_payload: dict, task: Task) -> RunRequest:
+    """从团队轮的 request_payload 重建 RunRequest（重启恢复用）。
+
+    团队轮把当轮的群协议、转录与身份边界在入队时一并存进 payload；这里照原样
+    重建，不再回查群聊上下文，保证恢复出来的是同一轮、同一段提示。
+    """
+    async with get_session_factory()() as db:
+        project = await load_project(db, task.project_id)
+        workspace = project.active_workspace
+        if workspace is None:
+            raise ApiError(
+                code="workspace_not_bound",
+                message="该项目尚未绑定工作区目录",
+                status_code=409,
+            )
+        provider_id = str(raw_payload.get("provider_id") or task.provider_id or "")
+        provider = await db.get(ModelProvider, provider_id) if provider_id else None
+        if provider is None:
+            raise ApiError(
+                code="provider_not_found", message="模型供应商不存在", status_code=404
+            )
+        return RunRequest(
+            task_id=task.id,
+            provider_id=provider.id,
+            provider_name=provider.name,
+            adapter=build_adapter(provider, None),
+            root=workspace.path,
+            run_id=str(raw_payload.get("run_id") or ""),
+            origin_run_id=str(raw_payload.get("origin_run_id") or ""),
+            title=str(raw_payload.get("title") or task.title),
+            goal=str(raw_payload.get("goal") or task.goal),
+            acceptance_criteria=(),
+            max_steps=int(raw_payload.get("max_steps") or task.max_steps or 8),
+            permission_mode=str(raw_payload.get("permission_mode") or ""),
+            sandbox_tier=str(raw_payload.get("sandbox_tier") or ""),
+            system_instructions=[
+                str(item) for item in (raw_payload.get("system_instructions") or [])
+            ],
+            thread_ref=str(raw_payload.get("thread_ref") or task.thread_id or ""),
+            supports_vision=bool(provider.supports_vision),
+            team_scope=dict(raw_payload.get("team_scope") or {}),
+            memory_source=str(raw_payload.get("memory_source") or ""),
+            index_summary=False,
+        )
+
+
 async def recover_pending_runs() -> int:
     """Requeue tasks left queued/running when the API process was restarted."""
     if not inprocess_runner_enabled():
@@ -1272,21 +1318,38 @@ async def recover_pending_runs() -> int:
             try:
                 raw_payload = dict(run.request_payload or {})
                 if str(raw_payload.get("origin") or "") == "team":
-                    # 团队轮的请求含群协议与成员上下文，目前不能按普通
-                    # TaskRunIn 重建；宁可判死并留下原因，也不要在缺少上下文时
-                    # 静默重跑（那会把群聊变成一次没有协议的普通任务）。
-                    async with get_session_factory()() as failed_session:
-                        if not await abandon_run(failed_session, run.id):
-                            log.warning("跳过判死：run=%s 仍被现役 worker 持有", run.id)
-                            continue
-                    await _record_run_failure(
-                        run.task_id,
-                        run.id,
-                        RuntimeError(
-                            "团队轮次在进程重启后没有恢复（群协议与成员上下文未入库），"
-                            "请在群里重新发起这一轮。"
-                        ),
-                    )
+                    try:
+                        request = await _team_run_request(raw_payload, task)
+                    except Exception:
+                        async with get_session_factory()() as failed_session:
+                            if not await abandon_run(failed_session, run.id):
+                                log.warning(
+                                    "跳过判死：run=%s 仍被现役 worker 持有", run.id
+                                )
+                                continue
+                        continue
+                    request.run_id = request.run_id or run.id
+
+                    async def team_runner(
+                        run_id=run.id, request=request, crashed=crashed
+                    ):
+                        worker_id = f"recovery-{uuid.uuid4().hex[:8]}"
+                        async with get_session_factory()() as claim_session:
+                            if not await claim_run(claim_session, run_id, worker_id):
+                                return
+                        await _execute_claimed_run(
+                            run_id, worker_id, request, crashed=crashed
+                        )
+                        try:
+                            from blank_api.services.team import (
+                                finalize_recovered_team_turn,
+                            )
+
+                            await finalize_recovered_team_turn(run_id)
+                        except Exception:
+                            log.exception("团队轮恢复收尾失败 run=%s", run_id)
+
+                    items.append((run.id, team_runner))
                     continue
                 resume_decision = raw_payload.get("resume_decision")
                 request_payload = TaskRunIn.model_validate(raw_payload)

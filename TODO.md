@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-07b：团队轮重启自动续跑** — **READY_FOR_QA**
+  - 范围：团队入队快照补齐重建字段；`recover_interrupted_rounds` 跳过有在途
+    run 的轮次；runner/worker 从 payload 重建 RunRequest，执行后
+    `finalize_recovered_team_turn` 收尾并续推本轮。
+  - 验证：导入检查通过；新增恢复扫描 **2 passed**；团队/恢复/租约/审批
+    **49 passed**。
+  - 未做：轮内审批恢复、进度汇总改 AgentRun 聚合。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-07b-claude.md`
 - [ ] **ARCH-02l：系统通知渲染外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/notifications.py`，移出 `authored`、
     `render_hook_context`、`render_subagent_notifications`、
