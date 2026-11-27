@@ -4,6 +4,15 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02l：系统通知渲染外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/notifications.py`，移出 `authored`、
+    `render_hook_context`、`render_subagent_notifications`、
+    `render_shell_notifications`、`render_monitor_notifications`、
+    `render_workflow_notifications`、`render_subagent_settlement` 等；
+    graph.py 保留同名导入。
+  - 验证：导入检查通过；通知/历史相关 **119 passed**。
+  - 未做：`_settle_background_subagents`、AgentState/AgentSession、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02l-claude.md`
 - [ ] **ARCH-02k：收尾交付与闭合记录外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/closure_delivery.py`，移出 `_workspace_root`、
     `_write_closure`、`_delivery_text`、`_delivery_payload`、`_validation_note`、
