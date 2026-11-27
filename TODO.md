@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-07a：团队发言入库与统一执行** — **READY_FOR_QA（部分）**
+  - 范围：团队每次 Bot 发言新增 `AgentRun` 行（payload 标记 team），执行改走
+    `execute_inline_run` → `claim_run` → `_execute_claimed_run`；恢复扫描对
+    team-origin run 明确判死，避免无上下文静默重跑。
+  - 验证：导入检查通过；团队四文件 **23 passed**。
+  - 未做：团队轮重启恢复（ARCH-07b）、进度汇总改 AgentRun 聚合、轮内审批恢复。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-07a-claude.md`
 - [ ] **ARCH-02j：验证门禁外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/gates.py`，移出 `MAX_REPAIR_ROUNDS`、
     `_MACHINE_CHECK_TYPES`、`_apply_goal_checks`、`_apply_ui_verification_gate`；

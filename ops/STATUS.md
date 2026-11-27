@@ -1,14 +1,15 @@
 # 项目状态
 
 - 更新：2026-11-27
-- 当前任务：**ARCH-02j（验证门禁外移）**
-- 状态：**READY_FOR_QA（全量已通过）**
+- 当前任务：**ARCH-07a（团队发言入库与统一执行）**
+- 状态：**READY_FOR_QA（部分；团队恢复未实现）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–j 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
   闸门打回结算、交付事实来源与验证门禁移出 graph.py；ARCH-03a 已把 `/run`
-  收敛到队列执行路径。节点与 AgentState/AgentSession 仍在原文件，深度拆分另开卡。
-- 开发交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02j-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02i-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02h-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-03a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02g-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02f-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-04-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-05-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-06b-claude.md`、`ops/HANDOFFS/T-LAUNCH-1B-claude.md`、`ops/HANDOFFS/T-LAUNCH-1A-claude.md`、`ops/HANDOFFS/T-R2-07-claude.md`、`ops/HANDOFFS/T-R2-06-claude.md`、`ops/HANDOFFS/T-R2-05-claude.md`、`ops/HANDOFFS/T-R2-04-claude.md`、`ops/HANDOFFS/T-R2-03-claude.md`、`ops/HANDOFFS/T-R2-02-claude.md`、`ops/HANDOFFS/T-R2-01-claude.md`、`ops/HANDOFFS/T-BA-claude.md`、`ops/HANDOFFS/E12-workspace-scope.md`、`ops/HANDOFFS/E11-anti-ai-style.md`、`ops/HANDOFFS/E10-model-picker.md`、`ops/HANDOFFS/E/E9-daily-benchmark.md`、`ops/HANDOFFS/E/E8-daily-codex.md`、`ops/HANDOFFS/D/D11-panel-slim.md`
+  收敛到队列执行路径；ARCH-07a 已让团队发言落 AgentRun 并统一执行。
+  节点与 AgentState/AgentSession 仍在原文件，深度拆分另开卡。
+- 开发交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-07a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02j-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02i-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02h-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-03a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02g-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02f-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-04-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-05-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-06b-claude.md`、`ops/HANDOFFS/T-LAUNCH-1B-claude.md`、`ops/HANDOFFS/T-LAUNCH-1A-claude.md`、`ops/HANDOFFS/T-R2-07-claude.md`、`ops/HANDOFFS/T-R2-06-claude.md`、`ops/HANDOFFS/T-R2-05-claude.md`、`ops/HANDOFFS/T-R2-04-claude.md`、`ops/HANDOFFS/T-R2-03-claude.md`、`ops/HANDOFFS/T-R2-02-claude.md`、`ops/HANDOFFS/T-R2-01-claude.md`、`ops/HANDOFFS/T-BA-claude.md`、`ops/HANDOFFS/E12-workspace-scope.md`、`ops/HANDOFFS/E11-anti-ai-style.md`、`ops/HANDOFFS/E10-model-picker.md`、`ops/HANDOFFS/E/E9-daily-benchmark.md`、`ops/HANDOFFS/E/E8-daily-codex.md`、`ops/HANDOFFS/D/D11-panel-slim.md`
 - 报告：`data/batch-archive-managing-1440.png`、`data/batch-archive-archived-1440.png`、`data/model-filter-only-configured.png`、`data/e11-daily-default.png`、`data/e10-panel-clean.png`
 - E 盘绑定：基准工作区 `.bench-tmp/`、pytest TEMP `.tmp-test/`、后端 TEMP `.tmp/`、
   桌面壳/dev 子进程 TEMP `E:\env\blank-tmp`、UV 缓存 `E:\env\uv-cache`；
@@ -18,6 +19,10 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-27 ARCH-07a 团队发言入库（Claude）**：`_run_turn` 写 `AgentRun`
+    （payload `origin=team`），执行改走 `execute_inline_run`；恢复扫描对
+    team-origin run 明确判死，避免无上下文静默重跑。团队四文件 **23 passed**。
+    交接单 `ops/HANDOFFS/T-LAUNCH-ARCH-07a-claude.md`。
   - **2026-11-27 ARCH-02j 分段全量回归（Claude）**：两段合计
     **5164 passed / 24 skipped / 3 deselected**（A 2003，09:14；B 3161，
     10:10；`logs/pytest-arch02j-a/b-2026-11-27.log`）。
@@ -489,8 +494,8 @@
   - 会话永久删除（AgentEvent/AgentCheckpoint/SearchDoc）已修复，测试 23 passed；
     今日测试会话已永久清理。
 - 下一步：
-  1. 决定下一张卡：ARCH-07（团队子任务入库）、废弃 `/run` 兼容路由、
-     或继续 graph 节点/AgentState 深度拆分。
+  1. 继续 ARCH-07b：让团队轮可从 AgentRun payload 重建群协议与成员上下文，
+     实现重启恢复；随后再处理废弃 `/run` 与 graph 深度拆分。
   2. 人工验收 ARCH-01a–e/ARCH-04/ARCH-05/ARCH-06b：真机创建任务、失败/通知、
      重试历史、并发两条任务、外键级联删除；非提权终端复跑全量确认 0 failed。
   3. 继续 Phase 2：ARCH-03（统一入口）、ARCH-07（团队任务入库）；

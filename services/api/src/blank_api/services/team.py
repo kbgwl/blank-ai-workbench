@@ -44,6 +44,7 @@ from blank_api.models.team import (
 from blank_api.models.thread import Thread
 from blank_api.services.agent.evidence import build_evidence
 from blank_api.services.agent.events import EventRecorder
+from blank_api.services.agent.queue import enqueue_run
 from blank_api.services.agent.runtime import AgentRuntime, RunRequest
 from blank_api.services.chat_index import delete_doc, index_team_message
 from blank_api.services.hooks import HookRunner, IdleOutcome, run_idle_hooks
@@ -838,6 +839,22 @@ class TeamOrchestrator:
             session.add(message)
             await session.flush()
             message_id = message.id
+            # 团队每次发言也落一条 AgentRun：审计、账单和「这一轮跑了什么」与
+            # 普通任务同源。执行仍走统一认领路径（见 execute_inline_run）。
+            run = await enqueue_run(
+                session,
+                task.id,
+                {
+                    "origin": "team",
+                    "team": {
+                        "group_id": ctx.group.id,
+                        "round_id": round_id,
+                        "message_id": message_id,
+                        "bot_id": bot_id,
+                    },
+                    "provider_id": ctx.provider.id,
+                },
+            )
             await session.commit()
 
             request = self._request(
@@ -868,7 +885,12 @@ class TeamOrchestrator:
         )
         error = ""
         try:
-            evidence = await AgentRuntime(factory).run(request)
+            # 局部导入：runner 依赖路由层，路由层又会导入 team；模块级导入会成环。
+            from blank_api.services.orchestration.runner import execute_inline_run
+
+            evidence = await execute_inline_run(
+                str(run.id), f"team-{message_id}", request
+            )
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # ModelError 也会走到这里；Task 状态由 runtime 尽力落库

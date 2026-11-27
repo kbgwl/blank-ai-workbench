@@ -1271,6 +1271,23 @@ async def recover_pending_runs() -> int:
                 continue
             try:
                 raw_payload = dict(run.request_payload or {})
+                if str(raw_payload.get("origin") or "") == "team":
+                    # 团队轮的请求含群协议与成员上下文，目前不能按普通
+                    # TaskRunIn 重建；宁可判死并留下原因，也不要在缺少上下文时
+                    # 静默重跑（那会把群聊变成一次没有协议的普通任务）。
+                    async with get_session_factory()() as failed_session:
+                        if not await abandon_run(failed_session, run.id):
+                            log.warning("跳过判死：run=%s 仍被现役 worker 持有", run.id)
+                            continue
+                    await _record_run_failure(
+                        run.task_id,
+                        run.id,
+                        RuntimeError(
+                            "团队轮次在进程重启后没有恢复（群协议与成员上下文未入库），"
+                            "请在群里重新发起这一轮。"
+                        ),
+                    )
+                    continue
                 resume_decision = raw_payload.get("resume_decision")
                 request_payload = TaskRunIn.model_validate(raw_payload)
                 async with get_session_factory()() as req_session:
