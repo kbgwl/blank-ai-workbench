@@ -4,6 +4,12 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02h：闸门打回与结算外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/recovery.py`，移出 `rewind_plan_for_gate`、
+    `rewind_gate_settlement`、`settlement_records`；graph.py 保留同名导入。
+  - 验证：导入检查通过；打回/计划/续跑 **60 passed**。
+  - 未做：`AgentState`/`AgentSession`、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02h-claude.md`
 - [ ] **ARCH-03a：/run 收敛到队列执行路径** — **READY_FOR_QA**
   - 范围：新增 `prepare_inline_run` / `execute_inline_run`；`/run` 改为
     入队 → `claim_run` → 与 worker 共用 `_execute_claimed_run`；对外协议不变。
