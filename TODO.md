@@ -21,13 +21,15 @@
     `_browser_rows_after_last_ui_change`、`_browser_unavailable`、
     `_ui_verification_problem`、`_norm_rel`、`_same_rel` 及相关常量；
     graph.py 保留同名导入。
-  - 验证：导入检查通过；前端闸门/交付相关 **54 passed**。
+  - 验证：导入检查通过；前端闸门/交付相关 **54 passed**；分段全量合计
+    **5164 passed / 24 skipped / 3 deselected**（含本切片）。
   - 未做：`_apply_ui_verification_gate`、AgentState/AgentSession、各节点仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02g-claude.md`
 - [ ] **ARCH-02f：审查范围与 done_when 对账外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/review.py`，移出 `_review_scope_detail`、
     `_review_scope`、`_same_criterion`、`_review_done_when`；graph.py 保留同名导入。
-  - 验证：导入检查通过；审查/交付相关 **64 passed**。
+  - 验证：导入检查通过；审查/交付相关 **64 passed**；分段全量合计
+    **5164 passed / 24 skipped / 3 deselected**（含本切片）。
   - 未做：`review_result_node`、AgentState/AgentSession、各节点仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02f-claude.md`
 - [ ] **ARCH-02 系列收口（a–e 切片）** — **READY_FOR_QA**
