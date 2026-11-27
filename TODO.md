@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02j：验证门禁外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/gates.py`，移出 `MAX_REPAIR_ROUNDS`、
+    `_MACHINE_CHECK_TYPES`、`_apply_goal_checks`、`_apply_ui_verification_gate`；
+    graph.py 保留同名导入。
+  - 验证：导入检查通过；门禁/修复/交付相关 **101 passed**。
+  - 未做：`run_validation_node`、审批门/问题门、AgentState/AgentSession、
+    各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02j-claude.md`
 - [ ] **ARCH-02i：交付事实来源外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/delivery_facts.py`，移出 `_report_sections`、
     `_change_facts`、`_changes_after_validation`、`_deleted_paths`、
