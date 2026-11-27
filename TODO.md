@@ -9,7 +9,7 @@
     run 的轮次；runner/worker 从 payload 重建 RunRequest，执行后
     `finalize_recovered_team_turn` 收尾并续推本轮。
   - 验证：导入检查通过；新增恢复扫描 **2 passed**；团队/恢复/租约/审批
-    **49 passed**。
+    **49 passed**；分段全量合计 **5166 passed / 24 skipped / 3 deselected**。
   - 未做：轮内审批恢复、进度汇总改 AgentRun 聚合。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-07b-claude.md`
 - [ ] **ARCH-02l：系统通知渲染外移** — **READY_FOR_QA**

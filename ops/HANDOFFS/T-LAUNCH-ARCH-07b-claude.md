@@ -43,7 +43,9 @@
 | 导入检查 | **imports_ok** | team/worker 均可导入 |
 | `test_team_resume_v497` | **2 passed** | 有在途 run 不判死；孤儿轮仍中断 |
 | 团队/恢复/租约/审批 8 文件 | **49 passed** | 团队轮、worker 恢复、租约、审批 |
-| 全量 | 未跑（本切片改动 team/worker/recovery） | — |
+| 分段全量 A–L | **2003 passed / 3 deselected** | 10:05，`logs/pytest-arch07b-a-2026-11-27.log` |
+| 分段全量 M–Z | **3163 passed / 24 skipped** | 11:14，`logs/pytest-arch07b-b-2026-11-27.log` |
+| 合计 | **5166 passed / 24 skipped / 3 deselected** | 含新增 2 条恢复扫描判据 |
 
 ## 风险与需要审查的点
 
@@ -55,7 +57,7 @@
   "running"` 时执行，避免与进程内路径重复收尾。
 - **多进程**：独立 worker 也会重建并收尾；仍需真机验证 worker 与恢复扫描不会
   同时抢同一条 run（`claim_run` 是唯一裁决）。
-- **全量未跑**：必须复跑全量。
+- **全量为分段执行**：两段文件集互补，合计覆盖全部测试文件。
 
 ## 建议人工验收
 
