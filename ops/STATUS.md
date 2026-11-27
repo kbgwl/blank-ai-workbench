@@ -1,12 +1,13 @@
 # 项目状态
 
 - 更新：2026-11-27
-- 当前任务：**ARCH-02b（系统提示常量与组装外移）**
+- 当前任务：**ARCH-02c（git 审查范围与暂存区判定外移）**
 - 状态：**READY_FOR_QA（全量待 ARCH-02 收口）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02 已把
-  parsing 与 prompts 移出 graph.py，节点与 AgentState/AgentSession 仍在原文件。
-- 开发交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-04-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-05-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-06b-claude.md`、`ops/HANDOFFS/T-LAUNCH-1B-claude.md`、`ops/HANDOFFS/T-LAUNCH-1A-claude.md`、`ops/HANDOFFS/T-R2-07-claude.md`、`ops/HANDOFFS/T-R2-06-claude.md`、`ops/HANDOFFS/T-R2-05-claude.md`、`ops/HANDOFFS/T-R2-04-claude.md`、`ops/HANDOFFS/T-R2-03-claude.md`、`ops/HANDOFFS/T-R2-02-claude.md`、`ops/HANDOFFS/T-R2-01-claude.md`、`ops/HANDOFFS/T-BA-claude.md`、`ops/HANDOFFS/E12-workspace-scope.md`、`ops/HANDOFFS/E11-anti-ai-style.md`、`ops/HANDOFFS/E10-model-picker.md`、`ops/HANDOFFS/E/E9-daily-benchmark.md`、`ops/HANDOFFS/E/E8-daily-codex.md`、`ops/HANDOFFS/D/D11-panel-slim.md`
+  parsing、prompts 与 git 审查范围移出 graph.py，节点与
+  AgentState/AgentSession 仍在原文件。
+- 开发交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-02a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-04-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01e-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01d-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01c-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01b-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-01a-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-05-claude.md`、`ops/HANDOFFS/T-LAUNCH-ARCH-06b-claude.md`、`ops/HANDOFFS/T-LAUNCH-1B-claude.md`、`ops/HANDOFFS/T-LAUNCH-1A-claude.md`、`ops/HANDOFFS/T-R2-07-claude.md`、`ops/HANDOFFS/T-R2-06-claude.md`、`ops/HANDOFFS/T-R2-05-claude.md`、`ops/HANDOFFS/T-R2-04-claude.md`、`ops/HANDOFFS/T-R2-03-claude.md`、`ops/HANDOFFS/T-R2-02-claude.md`、`ops/HANDOFFS/T-R2-01-claude.md`、`ops/HANDOFFS/T-BA-claude.md`、`ops/HANDOFFS/E12-workspace-scope.md`、`ops/HANDOFFS/E11-anti-ai-style.md`、`ops/HANDOFFS/E10-model-picker.md`、`ops/HANDOFFS/E/E9-daily-benchmark.md`、`ops/HANDOFFS/E/E8-daily-codex.md`、`ops/HANDOFFS/D/D11-panel-slim.md`
 - 报告：`data/batch-archive-managing-1440.png`、`data/batch-archive-archived-1440.png`、`data/model-filter-only-configured.png`、`data/e11-daily-default.png`、`data/e10-panel-clean.png`
 - E 盘绑定：基准工作区 `.bench-tmp/`、pytest TEMP `.tmp-test/`、后端 TEMP `.tmp/`、
   桌面壳/dev 子进程 TEMP `E:\env\blank-tmp`、UV 缓存 `E:\env\uv-cache`；
@@ -16,6 +17,12 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-27 ARCH-02c git 审查范围外移（Claude）**：新增
+    `services/agent/git_scope.py`，移出 `_in_scratchpad`、`_git_text`、
+    `_git_path_list`、`_git_base_sha`、`_scope_relative`、`_review_git_facts`、
+    `_short_sha`、`_render_git_scope`；graph.py 保留同名导入。审查范围/交付
+    路径/agent **34 passed**；图相关 8 文件 **157 passed**；全量待 ARCH-02
+    收口。交接单 `ops/HANDOFFS/T-LAUNCH-ARCH-02c-claude.md`。
   - **2026-11-27 ARCH-02b 提示词外移（Claude）**：新增
     `services/agent/prompts.py`，移出系统提示常量与
     `compose_system_prompt*`；graph.py 保留同名导入。提示词哈希/场景/裁剪
@@ -423,7 +430,7 @@
   - 会话永久删除（AgentEvent/AgentCheckpoint/SearchDoc）已修复，测试 23 passed；
     今日测试会话已永久清理。
 - 下一步：
-  1. 继续 ARCH-02：抽系统提示组装、git 审查范围、claim 校验等纯逻辑；
+  1. 继续 ARCH-02：抽 claim 校验等纯逻辑，再评估节点/AgentState 拆分；
      ARCH-02 系列收口时跑全量。
   2. 人工验收 ARCH-01a–e/ARCH-04/ARCH-05/ARCH-06b：真机创建任务、失败/通知、
      重试历史、并发两条任务、外键级联删除；非提权终端复跑全量确认 0 failed。

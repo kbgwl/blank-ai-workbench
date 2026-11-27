@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02c：git 审查范围与暂存区判定外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
+  - 范围：新增 `services/agent/git_scope.py`，移出 `_in_scratchpad`、
+    `_git_text`、`_git_path_list`、`_git_base_sha`、`_scope_relative`、
+    `_review_git_facts`、`_short_sha`、`_render_git_scope`；graph.py 保留同名导入。
+  - 验证：导入检查通过；审查范围/交付路径/agent **34 passed**；图相关 8 文件
+    **157 passed**；全量待 ARCH-02 收口。
+  - 未做：AgentState/AgentSession、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02c-claude.md`
 - [ ] **ARCH-02b：系统提示常量与组装外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
   - 范围：新增 `services/agent/prompts.py`，移出系统提示常量、
     `compose_system_prompt*`；graph.py 保留同名导入。
