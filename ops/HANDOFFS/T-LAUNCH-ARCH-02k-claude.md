@@ -30,7 +30,7 @@
 |---|---|---|
 | `import graph` / `import closure_delivery` | **imports_ok** | 再导出对象同一 |
 | `test_delivery_changed_paths_v488 + test_delivery_scratchpad_v168 + test_delivery_unverified_v479 + test_delivery_incomplete_v489 + test_delivery_snapshots_v153 + test_v164_gui_closure` | **58 passed** | 交付正文、闭合记录、GUI 收尾 |
-| 全量 | 未跑（本切片为收尾交付外移） | — |
+| 全量（排除 3 项 browser 环境红） | **5164 passed / 24 skipped / 3 deselected** | 20:01，`logs/pytest-arch02k-2026-11-27.log` |
 
 ## 风险与需要审查的点
 
@@ -38,7 +38,7 @@
   `placeholders`，无反向依赖，无循环导入。
 - **行为逐字保留**：四行文案、闭合记录字段、占位提示与缺口说明均未改。
 - **graph.py 仍很大**：不要据此宣称完整 ARCH-02 拆分完成。
-- **全量未跑**：必须复跑分段全量。
+- **全量已通过**：单次全量 5164 passed，覆盖本切片。
 
 ## 建议人工验收
 

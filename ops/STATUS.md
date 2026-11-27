@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-02k（收尾交付与闭合记录外移）**
-- 状态：**READY_FOR_QA（07a 部分；k 待全量复核）**
+- 状态：**READY_FOR_QA（全量已通过；07a 仍为部分）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–k 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -19,6 +19,9 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-27 ARCH-02k 单次全量回归（Claude）**：全量（排除 3 项 browser
+    环境红）**5164 passed / 24 skipped / 3 deselected**（20:01，
+    `logs/pytest-arch02k-2026-11-27.log`）。
   - **2026-11-27 ARCH-02k 收尾交付外移（Claude）**：新增
     `services/agent/closure_delivery.py`，移出 `_workspace_root`、`_write_closure`、
     `_delivery_text`、`_delivery_payload`、`_validation_note`、
