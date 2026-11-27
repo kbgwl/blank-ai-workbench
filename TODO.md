@@ -4,13 +4,22 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02 系列收口（a–e 切片）** — **READY_FOR_QA**
+  - 范围：parsing / prompts / git_scope / claims / validation_facts 五块纯逻辑
+    移出 graph.py；旧导入路径保留。
+  - 验证：全量（排除 3 项 browser 环境红）**5164 passed / 24 skipped /
+    3 deselected**（28:02，`logs/pytest-arch02e-2026-11-27.log`）。
+  - 未做：计划中的 nodes/、graph_builder、gates、recovery 深度拆分；
+    AgentState/AgentSession 与方法仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02a..02e-claude.md`
 - [ ] **ARCH-02e：校验事实判定外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
   - 范围：新增 `services/agent/validation_facts.py`，移出 `MUTATING_TOOLS`、
     `_environment_blocked`、`_changed_paths`、`_mutation_count`、`_fingerprints`、
     `_is_mutation`、`_mutated_after`、`_is_test_command`、`_self_run_validation`、
     `_tests_were_working`、`_test_command_detected`、`_skipped_validation` 等；
     graph.py 保留同名导入。
-  - 验证：导入检查通过；校验/交付/修复相关 **100 passed**；全量待 ARCH-02 收口。
+  - 验证：导入检查通过；校验/交付/修复相关 **100 passed**；ARCH-02 系列全量
+    （排除 3 项 browser 环境红）**5164 passed / 24 skipped / 3 deselected**。
   - 未做：`_ask_run_tests_approval`/`_run_validation_body`、AgentState/AgentSession、
     各节点仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02e-claude.md`
