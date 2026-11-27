@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-02l（系统通知渲染外移）**
-- 状态：**READY_FOR_QA（k 全量已通过；l 待全量复核；07a 仍为部分）**
+- 状态：**READY_FOR_QA（全量已通过；07a 仍为部分）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -19,6 +19,9 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-27 ARCH-02l 单次全量回归（Claude）**：全量（排除 3 项 browser
+    环境红）**5164 passed / 24 skipped / 3 deselected**（20:10，
+    `logs/pytest-arch02l-2026-11-27.log`）。
   - **2026-11-27 ARCH-02l 通知渲染外移（Claude）**：新增
     `services/agent/notifications.py`，移出 `authored`、hook/子代理/命令/监控/
     工作流通知渲染与子代理结算文案；graph.py 保留同名导入。通知/历史相关

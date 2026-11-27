@@ -10,7 +10,8 @@
     `render_shell_notifications`、`render_monitor_notifications`、
     `render_workflow_notifications`、`render_subagent_settlement` 等；
     graph.py 保留同名导入。
-  - 验证：导入检查通过；通知/历史相关 **119 passed**。
+  - 验证：导入检查通过；通知/历史相关 **119 passed**；全量（排除 3 项 browser
+    环境红）**5164 passed / 24 skipped / 3 deselected**。
   - 未做：`_settle_background_subagents`、AgentState/AgentSession、各节点仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02l-claude.md`
 - [ ] **ARCH-02k：收尾交付与闭合记录外移** — **READY_FOR_QA**

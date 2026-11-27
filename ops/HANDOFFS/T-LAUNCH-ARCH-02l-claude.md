@@ -31,14 +31,14 @@
 |---|---|---|
 | `import graph` / `import notifications` | **imports_ok** | 再导出对象同一 |
 | `test_background_shell_v31 + test_monitor_tool_v38 + test_system_notice_authority_v427 + test_workflow_tool_v36 + test_retention_v25 + test_adaptive_effort_v400` | **119 passed** | 命令/监控/子代理/工作流通知与历史归属 |
-| 全量 | 未跑（纯文本渲染外移） | — |
+| 全量（排除 3 项 browser 环境红） | **5164 passed / 24 skipped / 3 deselected** | 20:10，`logs/pytest-arch02l-2026-11-27.log` |
 
 ## 风险与需要审查的点
 
 - **依赖方向**：`notifications` 只依赖 `notices.SYSTEM_EVENT_HEADER`，无循环导入。
 - **行为逐字保留**：通知文案、截断长度、字节区间提示均未改。
-- **graph.py 仍很大**：不要据此宣称完整 ARCH-02 拆分完成。
-- **全量未跑**：必须复跑全量。
+- **graph.py 仍很大**（约 6.7k 行）：不要据此宣称完整 ARCH-02 拆分完成。
+- **全量已通过**：单次全量 5164 passed，覆盖本切片。
 
 ## 建议人工验收
 
