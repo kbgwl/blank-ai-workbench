@@ -35,7 +35,11 @@
 |---|---|---|
 | `import team` / `import api.routes` | **ok** | 无新增循环导入 |
 | `test_team + test_team_edges_v139 + test_team_midround_v141 + test_team_queue_v140` | **23 passed** | 群聊轮次、边界、中途插话、队列 |
-| 全量 | 未跑（本切片改动 team/recovery） | — |
+| 受影响 B 段 M–Z | **3161 passed / 24 skipped** | 10:01，`logs/pytest-arch07a-b-2026-11-27.log` |
+| A 段 A–L | 沿用 02j 全绿 **2003 passed** | 本切片未改 A 段覆盖的模块 |
+
+> 团队轮的重启恢复未实现：现有产品语义是「服务重启 → 本轮中断，请重新发送」
+> （`recover_interrupted_rounds`），与本卡的「明确判死」一致。
 
 ## 风险与需要审查的点
 
@@ -44,7 +48,8 @@
 - **payload 体积**：只存标识符，不存 transcript；恢复需要另建重建函数。
 - **循环导入**：team 对 runner 使用局部导入，避免 routes → runner → projects
   的既有环。
-- **全量未跑**：必须复跑分段全量。
+- **恢复语义与产品一致**：`recover_interrupted_rounds` 原本就把重启中断的轮次
+  判 failed；本卡只是让对应的 AgentRun 也明确判死，没有改变用户可见行为。
 
 ## 建议人工验收
 

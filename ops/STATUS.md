@@ -21,7 +21,8 @@
 - 最近验证：
   - **2026-11-27 ARCH-07a 团队发言入库（Claude）**：`_run_turn` 写 `AgentRun`
     （payload `origin=team`），执行改走 `execute_inline_run`；恢复扫描对
-    team-origin run 明确判死，避免无上下文静默重跑。团队四文件 **23 passed**。
+    team-origin run 明确判死，避免无上下文静默重跑。团队四文件 **23 passed**；
+    受影响 B 段 **3161 passed / 24 skipped**（10:01），A 段沿用 02j 全绿。
     交接单 `ops/HANDOFFS/T-LAUNCH-ARCH-07a-claude.md`。
   - **2026-11-27 ARCH-02j 分段全量回归（Claude）**：两段合计
     **5164 passed / 24 skipped / 3 deselected**（A 2003，09:14；B 3161，
