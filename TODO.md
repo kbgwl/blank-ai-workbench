@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02b：系统提示常量与组装外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
+  - 范围：新增 `services/agent/prompts.py`，移出系统提示常量、
+    `compose_system_prompt*`；graph.py 保留同名导入。
+  - 验证：导入检查通过；提示词哈希/场景/裁剪 **69 passed**；图相关 8 文件
+    **122 passed**；全量待 ARCH-02 收口。
+  - 未做：AgentState/AgentSession、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02b-claude.md`
 - [ ] **ARCH-02a：graph.py 第一批纯函数外移** — **READY_FOR_QA（全量待 ARCH-02 收口）**
   - 范围：新增 `services/agent/parsing.py`，移出 `_parse_plan`、
     `_plan_is_really_answer`、`_extract_json`、`_last_assistant_text`、
