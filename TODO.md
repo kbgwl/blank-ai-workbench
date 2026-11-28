@@ -4,7 +4,13 @@
 
 ## 进行中 / 待验收
 
-- [ ] **ARCH-08a：Prompt 分层与日常工具视图** — **READY_FOR_QA（部分）**
+- [ ] **ARCH-02m：首轮消息装配外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/messages.py`，移出 `clock_note`、
+    `initial_messages`；graph.py 保留同名导入。
+  - 验证：导入检查通过；消息装配/分层/场景/时钟 **140 passed**。
+  - 未做：AgentState/AgentSession、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02m-claude.md`
+- [ ] **ARCH-08a：Prompt 分层与日常工具视图** — **READY_FOR_QA**
   - 范围：`tool_profile` 增加 daily → lean 分支；`_scope_tools` 让日常场景
     默认 lean（其他场景仍受 `tiered_tools` 保护）。新增分层/哈希/工具视图判据。
   - 验证：定向 **51 + 90 + 35 + 44 passed**；星火 daily 当前代码
