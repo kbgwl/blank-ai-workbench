@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-02m（首轮消息装配外移）**
-- 状态：**READY_FOR_QA（08a 全量已通过；02m 待全量复核）**
+- 状态：**READY_FOR_QA（全量已通过）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -20,6 +20,9 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-28 ARCH-02m 分段全量回归（Claude）**：两段合计
+    **5172 passed / 24 skipped / 3 deselected**（A 2003，13:22；B 3169，
+    17:02；`logs/pytest-arch02m-a/b-2026-11-28.log`）。
   - **2026-11-28 ARCH-02m 消息装配外移（Claude）**：新增
     `services/agent/messages.py`，移出 `clock_note`、`initial_messages`；
     graph.py 保留同名导入。消息装配/分层/场景/时钟 **140 passed**。交接单

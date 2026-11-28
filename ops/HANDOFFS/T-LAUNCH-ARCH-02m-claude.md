@@ -24,14 +24,16 @@
 |---|---|---|
 | `import graph` / `import messages` | **imports_ok** | 再导出对象同一 |
 | `test_agent_defs_v44 + test_agent_roles + test_env_profile_v412 + test_instructions_layers + test_persona_v428 + test_prompt_clock_v54 + test_two_scenes_v401` | **140 passed** | 首轮消息、分层指令、场景、时钟 |
-| 全量 | 未跑（纯函数外移） | — |
+| 分段全量 A–L | **2003 passed / 3 deselected** | 13:22，`logs/pytest-arch02m-a-2026-11-28.log` |
+| 分段全量 M–Z | **3169 passed / 24 skipped** | 17:02，`logs/pytest-arch02m-b-2026-11-28.log` |
+| 合计 | **5172 passed / 24 skipped / 3 deselected** | 全量绿 |
 
 ## 风险与需要审查的点
 
 - **依赖方向**：`messages` 依赖 `prompts`、`notifications`、`governance`，
   无反向依赖，无循环导入。
 - **行为逐字保留**：拼接顺序、空行、截断长度与消息顺序均未改。
-- **全量未跑**：需复跑分段全量。
+- **全量已通过**：分段合计 **5172 passed / 24 skipped / 3 deselected**。
 
 ## 建议人工验收
 
