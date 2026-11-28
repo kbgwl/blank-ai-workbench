@@ -21,11 +21,11 @@
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
   - **2026-11-28 ARCH-08a Prompt 分层（Claude）**：`tool_profile` 增加
-    daily → lean 分支（仅 `tiered_tools` 开启时生效）；新增分层/哈希/工具视图
-    判据 **51 passed**，graph/工具视图回归 **90 passed**。真实 daily 基线：
-    GLM **0/3、53,735 tokens**，
-    mistral 不可用；默认开关未改。交接单
-    `ops/HANDOFFS/T-LAUNCH-ARCH-08a-claude.md`。
+    daily → lean 分支，日常场景默认 lean；新增分层/哈希/工具视图判据。
+    评测后端 8060 原为 11-15 旧进程，已按原环境重启并补迁移 0038；星火
+    daily 当前代码 **3/3 解出、686,764 tokens**，lean 对照 **3/3、
+    307,065 tokens（-55.3%）**。默认设置复跑被系统低内存中止。
+    交接单 `ops/HANDOFFS/T-LAUNCH-ARCH-08a-claude.md`。
   - **2026-11-27 ARCH-03b 分段全量回归（Claude）**：两段合计
     **5168 passed / 24 skipped / 3 deselected**（A 2003，10:17；B 3165，
     11:16；`logs/pytest-arch03b-a/b-2026-11-27.log`）。

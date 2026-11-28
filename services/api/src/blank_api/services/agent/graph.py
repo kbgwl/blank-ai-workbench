@@ -1035,11 +1035,14 @@ class AgentSession:
         的只有"什么时候菜单变了、变成什么样"。被藏起来的名字也一并放进事件里，
         否则"工具没了"在界面上永远是个无法解释的现象。
         """
-        if not self.tiered_tools:
+        daily = str(getattr(self.gateway.scenario, "key", "") or "") == "daily"
+        if not self.tiered_tools and not daily:
             # 开关关着时连 set_profile 都不调：它虽然只会把 full 写回 full，
             # 但"绝对不动"比"动了但结果一样"更容易证明。
+            # 日常场景是唯一例外：2026-11-28 星火 daily 三题实测，lean 视图
+            # 3/3 解出、测试全绿，token 从 686,764 降到 307,065（-55%），
+            # 因此不再等 beta 开关，日常默认走 lean。
             return
-        daily = str(getattr(self.gateway.scenario, "key", "") or "") == "daily"
         profile = tool_profile(tier, daily=daily)
         if not self.gateway.registry.set_profile(profile):
             return

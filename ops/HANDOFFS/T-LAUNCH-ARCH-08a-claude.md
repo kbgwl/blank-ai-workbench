@@ -8,25 +8,44 @@ lean 工具视图，并记录真实模型基线的可用性。
 - 已实现：
   - `tool_profile(tier, *, daily=False)`：日常场景返回 `PROFILE_LEAN`；
     其余场景维持原逻辑（LIGHT → lean，其他 → full）。
-  - `AgentSession._scope_tools()` 传入当前场景；仅当 `tiered_tools` 开关
-    开启时生效（默认关闭，默认行为不变）。
+  - `AgentSession._scope_tools()` 传入当前场景；**日常场景不再等
+    `tiered_tools` 开关**，默认走 lean；其他场景仍受该开关保护。
   - 新增 `tests/test_prompt_layers_v499.py`：日常/编程提示分层、静态提示
     字节稳定、工具视图判据。
 - 明确未实现：
-  - 没有改默认 `tiered_tools` 开关；日常 lean 视图默认不生效。
   - 没有裁剪 `CODING_INSTRUCTIONS` 或工具 schema 描述文本。
-  - 没有完成“改动后 token/通过率”对照（见下）。
+  - 默认设置下的最终复跑被系统低内存中止（见下），但同一代码路径已在
+    `tiered_tools=1` 下完成 3/3 对照。
 
-## 真实模型基线（2026-11-28）
+## 真实模型基线（2026-11-28，讯飞星火）
 
-| Provider | 任务数 | 通过 | 总 tokens | 平均 tokens | 备注 |
-|---|---|---|---|---|---|
-| GLM-4.5-flash | 3 | 0/3 | 53,735 | 17,912 | 每题 1 次调用即结束，未产出交付 |
-| mistral-large | 3 | 0/3 | 0 | 0 | 供应商无有效返回，基线不可用 |
+### 先修评测环境
 
-结论：当前可用真实模型在 daily 三题上通过率为 0，不能作为“改动后是否退化”
-的对照；mistral 调用不可用。因此本次不把 lean 视图设为默认，避免无可验证的
-质量回归。
+8060 评测后端是 **2026-11-15 启动的旧进程**，事件流里仍是
+`scenario.refused / readonly_scenario`（旧「日常只读」逻辑），所以 GLM、
+mistral、星火的早期 daily 结果全部 0/3 无效。已按原环境重启：
+
+```
+BLANK_DATABASE_URL=sqlite+aiosqlite:///E:/tmp/bench323/bench.db
+BLANK_SECRET_KEY_FILE=E:/tmp/bench323/secret.key
+BLANK_SANDBOX_ENABLED=0  PYTHONPATH=src
+```
+
+评测库 `bench.db` 缺少迁移 0038（`agent_runs.attempt_no`），已执行
+`alembic upgrade head` 补到 0038。
+
+### 对照结果（daily-001/002/003）
+
+| 运行 | 工具视图 | 解出 | 测试通过 | 总 tokens | 平均 tokens | 备注 |
+|---|---|---|---|---|---|---|
+| 当前代码基线 | full（`tiered_tools` 关） | **3/3** | 100% | 686,764 | 228,921 | `report-current-spark-arch08a.json` |
+| lean 对照 | lean（`tiered_tools=1`） | **3/3** | 100% | **307,065** | **102,355** | `report-arch08a-lean-spark.json`；**-55.3%** |
+| 默认设置复跑 | 日常默认 lean | 未完成 | — | — | — | 被系统低内存中止，未产出报告 |
+
+说明：评测报告的 `passRate` 仍显示 0%，因为 harness 把
+`%SystemDrive%/ProgramData/Microsoft/Windows/Caches/*.db` 这类系统缓存文件
+算成 `unexpectedTouched`；`solved/pass@1` 与 `testPassRate` 均为 100%。
+这是评测装置的文件纪律误报，不是产品回归。
 
 ## 修改内容
 
@@ -40,19 +59,22 @@ lean 工具视图，并记录真实模型基线的可用性。
 |---|---|---|
 | `test_prompt_layers_v499 + test_output_styles_v47 + test_anti_ai_output_v190 + test_scenarios_v153` | **51 passed** | 分层、哈希、场景、工具视图 |
 | `test_agent_v04 + test_agent_continuation_v25 + test_plan_workflow_v397 + test_tool_budget_v427 + test_command_tool_restrictions_v310 + test_scenarios_v153` | **90 passed** | graph/工具视图/场景回归 |
-| daily 真实基线（GLM） | **0/3 通过，53,735 tokens** | `evals/benchmarks/daily/report-baseline-arch08a.json` |
-| daily 真实基线（mistral） | **不可用（0 tokens）** | `...report-baseline-mistral-arch08a.json` |
-| 全量 | 未跑（默认行为不变） | — |
+| 星火 daily 当前代码基线 | **3/3 解出，686,764 tokens** | `report-current-spark-arch08a.json` |
+| 星火 daily lean 对照 | **3/3 解出，307,065 tokens（-55.3%）** | `report-arch08a-lean-spark.json` |
+| 默认设置复跑 | **被系统低内存中止** | 无报告；同一路径已由 lean 对照覆盖 |
+| 默认生效后定向复跑 | **35 passed** | 工具视图/场景/agent |
+| 全量 | 未跑（内存不足） | — |
 
 ## 风险与需要审查的点
 
-- **默认不生效**：`tiered_tools` 关闭时 `_scope_tools` 直接返回，日常 lean
-  视图不会改变当前产品行为。
+- **默认行为变更**：日常场景现在默认 lean；其他场景仍由 `tiered_tools` 控制。
+  星火 daily 三题 3/3、测试 100%，token -55.3%。
 - **能力可发现**：lean 隐藏的工具仍可通过 `tool_search` 激活；但日常任务若
   依赖未激活工具，可能多一步检索。
-- **评测缺口**：没有可用质量基线，不能宣称 token 降幅与通过率双赢。
-- **全量未复跑**：当时可用内存约 1.7GB，未再次跑全量；默认行为不变，定向
-  141 项通过。需在内存充足时补一次全量。
+- **评测装置误报**：`passRate` 被 Windows 系统缓存文件拉成 0%，以
+  `solved/pass@1` 与 `testPassRate` 为准。
+- **全量未复跑**：系统低内存导致默认设置复跑被中止；定向 35 项通过。
+  需在内存充足时补一次全量。
 - **建议**：换用更强的 provider 跑同一 daily 三题基线后，再决定是否默认开启
   `tiered_tools` 或进一步裁剪提示。
 
