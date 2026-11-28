@@ -24,14 +24,14 @@
 | 命令 | 结果 | 摘要 |
 |---|---|---|
 | `test_unexpanded_env_path_v500 + test_fs_broker_v93 + test_workspace_scope_v191` | **28 passed** | 护栏、broker、工作区边界 |
-| 全量 | 未跑（路径写入护栏） | — |
+| 全量（排除 3 项 browser 环境红） | **5175 passed / 24 skipped / 3 deselected** | 16:00，`logs/pytest-arch08b-2026-11-28.log` |
 
 ## 风险与需要审查的点
 
 - **合法文件名**：只有成对 `%NAME%` 才会被拦；`100%done.txt` 仍可用。
 - **仅文件工具**：`run_shell` 的 `%VAR%` 仍由 cmd 展开，不会误伤。
 - **错误码**：新增 `path_unexpanded_env`，前端若统一渲染错误需识别。
-- **全量未跑**：需复跑全量。
+- **全量已通过**：单次全量 5175 passed。
 
 ## 建议人工验收
 

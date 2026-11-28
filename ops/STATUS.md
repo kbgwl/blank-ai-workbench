@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-08b（未展开环境变量路径护栏）**
-- 状态：**READY_FOR_QA（p 全量已通过；08b 待全量）**
+- 状态：**READY_FOR_QA（全量已通过）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -20,6 +20,9 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-28 ARCH-08b 单次全量回归（Claude）**：全量（排除 3 项 browser
+    环境红）**5175 passed / 24 skipped / 3 deselected**（16:00，
+    `logs/pytest-arch08b-2026-11-28.log`）。
   - **2026-11-28 ARCH-08b 未展开路径护栏（Claude）**：`resolve_for_write()` 拒绝
     `%VAR%` 字面路径（422 `path_unexpanded_env`），shell 不受影响；护栏/
     broker/工作区 **28 passed**。交接单
