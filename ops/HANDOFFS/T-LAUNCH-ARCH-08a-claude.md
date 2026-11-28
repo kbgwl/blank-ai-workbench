@@ -42,10 +42,12 @@ BLANK_SANDBOX_ENABLED=0  PYTHONPATH=src
 | lean 对照 | lean（`tiered_tools=1`） | **3/3** | 100% | **307,065** | **102,355** | `report-arch08a-lean-spark.json`；**-55.3%** |
 | 默认设置复跑 | 日常默认 lean | 未完成 | — | — | — | 被系统低内存中止，未产出报告 |
 
-说明：评测报告的 `passRate` 仍显示 0%，因为 harness 把
-`%SystemDrive%/ProgramData/Microsoft/Windows/Caches/*.db` 这类系统缓存文件
-算成 `unexpectedTouched`；`solved/pass@1` 与 `testPassRate` 均为 100%。
-这是评测装置的文件纪律误报，不是产品回归。
+说明：评测报告的 `passRate` 仍显示 0%，原因不是 harness 误报：评测工作区里
+确实出现了一个**字面名为 `%SystemDrive%` 的目录**（下面还有
+`ProgramData/Microsoft/Windows/Caches/*.db`），是 Agent 把未展开的环境变量
+当成了路径。它违反「只允许改 expectedFiles」的文件纪律，因此
+`noUnexpectedChanges=false`；`solved/pass@1` 与 `testPassRate` 仍为 100%。
+这是 Agent 的文件纪律问题，不是模型能力或 harness 计数错误。
 
 ## 修改内容
 
@@ -71,8 +73,9 @@ BLANK_SANDBOX_ENABLED=0  PYTHONPATH=src
   星火 daily 三题 3/3、测试 100%，token -55.3%。
 - **能力可发现**：lean 隐藏的工具仍可通过 `tool_search` 激活；但日常任务若
   依赖未激活工具，可能多一步检索。
-- **评测装置误报**：`passRate` 被 Windows 系统缓存文件拉成 0%，以
-  `solved/pass@1` 与 `testPassRate` 为准。
+- **文件纪律失败**：工作区出现字面 `%SystemDrive%` 目录，Agent 把未展开的
+  环境变量当路径；`passRate` 因此为 0%，以 `solved/pass@1` 与
+  `testPassRate` 为准。可在提示层增加「不要用未展开的环境变量做路径」护栏。
 - **全量未复跑**：系统低内存导致默认设置复跑被中止；定向 35 项通过。
   需在内存充足时补一次全量。
 - **建议**：换用更强的 provider 跑同一 daily 三题基线后，再决定是否默认开启
