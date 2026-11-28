@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from blank_api.services.agent import graph
+from blank_api.services.agent import graph, model_helpers
 from blank_api.services.models.base import (
     AdapterConfig,
     ChatMessage,
@@ -99,7 +99,7 @@ async def _run_fallback(adapter: _EmptyStreamAdapter, *, outer_timeout: float = 
 
 def test_fallback_budget_is_capped_by_its_own_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     """配置 1800s 时，退路仍要在自己的封顶内失败，而不是等满 30 分钟。"""
-    monkeypatch.setattr(graph, "FALLBACK_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(model_helpers, "FALLBACK_TIMEOUT_SECONDS", 0.2)
     adapter = _EmptyStreamAdapter(timeout_seconds=1800)
 
     started = time.monotonic()
@@ -115,7 +115,7 @@ def test_fallback_budget_is_capped_by_its_own_deadline(monkeypatch: pytest.Monke
 
 def test_fallback_uses_the_shorter_configured_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     """配置比退路封顶更短时取配置——封顶是上限，不是固定值。"""
-    monkeypatch.setattr(graph, "FALLBACK_TIMEOUT_SECONDS", 120.0)
+    monkeypatch.setattr(model_helpers, "FALLBACK_TIMEOUT_SECONDS", 120.0)
     adapter = _EmptyStreamAdapter(timeout_seconds=0.1)
 
     started = time.monotonic()
@@ -129,7 +129,7 @@ def test_fallback_uses_the_shorter_configured_timeout(monkeypatch: pytest.Monkey
 
 def test_fallback_event_records_the_budget(monkeypatch: pytest.MonkeyPatch) -> None:
     """事件里要有这次退路的预算：只写「退路了」读不出它被允许挂多久。"""
-    monkeypatch.setattr(graph, "FALLBACK_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(model_helpers, "FALLBACK_TIMEOUT_SECONDS", 0.2)
     adapter = _EmptyStreamAdapter(timeout_seconds=1800)
     hunter = _harness()
 
@@ -157,7 +157,7 @@ def test_fallback_event_records_the_budget(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_fallback_budget_helper_semantics(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(graph, "FALLBACK_TIMEOUT_SECONDS", 120.0)
+    monkeypatch.setattr(model_helpers, "FALLBACK_TIMEOUT_SECONDS", 120.0)
     assert graph._fallback_budget(1800) == 120.0
     assert graph._fallback_budget(5) == 5.0
     assert graph._fallback_budget(0) == 120.0

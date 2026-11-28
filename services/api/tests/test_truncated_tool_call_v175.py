@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from blank_api.services.agent import graph
+from blank_api.services.agent import graph, model_helpers
 from blank_api.services.models.base import (
     AdapterConfig,
     ChatMessage,
@@ -162,7 +162,7 @@ def test_helper_flags_only_incomplete_json() -> None:
 
 def test_truncated_stream_never_becomes_a_fallback_request(monkeypatch: pytest.MonkeyPatch) -> None:
     """事件里只能看到重试，不能看到 model.stream_fallback（退整包）。"""
-    monkeypatch.setattr(graph, "TRANSIENT_RETRIES", 0)
+    monkeypatch.setattr(model_helpers, "TRANSIENT_RETRIES", 0)
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
