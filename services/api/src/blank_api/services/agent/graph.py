@@ -326,16 +326,22 @@ READONLY_TOOLS = frozenset(
 MODE_TOOL_NAMES = frozenset({"enter_plan_mode", "exit_plan_mode"})
 
 
-def tool_profile(tier: str) -> str:
+def tool_profile(tier: str, *, daily: bool = False) -> str:
     """模型档位 → 工具表视图。
 
     只有轻量档收窄，标准和重型都保持全量。反过来的诱惑是"重型给更多"，但那些
     工具本来就在按需加载里（full 已经是最全的一份），再"多给"只能是把 deferred
     也全下发——那等于把 schema 成本和选择难度一起抬上去，正好和精简的目的相反。
 
+    ``daily``：日常场景默认用 lean 视图。日常任务以读写文件、跑命令为主，
+    工具台账/子代理/浏览器/计划模式这些入口用不到，少发一份 schema 就少一截
+    固定成本；需要时仍可用 tool_search 拉回。该分支只在 tiered_tools 开启时生效。
+
     tier 为空表示这一步没有路由（开关关着，或池子里只有一个候选）。此时必须
     返回 full：beta 开关的效果只能是"关掉就完全不变"。
     """
+    if daily:
+        return PROFILE_LEAN
     return PROFILE_LEAN if tier == LIGHT else PROFILE_FULL
 
 
@@ -1033,7 +1039,8 @@ class AgentSession:
             # 开关关着时连 set_profile 都不调：它虽然只会把 full 写回 full，
             # 但"绝对不动"比"动了但结果一样"更容易证明。
             return
-        profile = tool_profile(tier)
+        daily = str(getattr(self.gateway.scenario, "key", "") or "") == "daily"
+        profile = tool_profile(tier, daily=daily)
         if not self.gateway.registry.set_profile(profile):
             return
         await self.recorder.add(
