@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02q：会话纯辅助外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/session_helpers.py`，移出 `tool_profile`、
+    `filter_specs_by_turn_state`、`role_for_node`、`_tokens_spent`、
+    `DELEGATE_TOOLS`、`_delegated_usage`；graph.py 保留同名导入。
+  - 验证：导入检查通过；工具视图/角色/委派 **20 passed**。
+  - 未做：`AgentSession` 类、限流/continuation 辅助、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02q-claude.md`
 - [ ] **ARCH-08d：SystemDrive/WINDIR 进入子进程环境** — **READY_FOR_QA**
   - 范围：`shell_env` allowlist 补 `SYSTEMDRIVE`/`WINDIR`，修掉 Windows
     字体缓存按字面 `%SystemDrive%` 落盘的根因；08c 评测过滤保留兜底。
