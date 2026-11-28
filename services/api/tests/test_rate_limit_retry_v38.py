@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from blank_api.services.agent import graph
+from blank_api.services.agent import graph, model_helpers
 from blank_api.services.models.base import ChatMessage, ModelError, ModelResponse, Usage
 
 from tests.test_stream_output import TOOLS, StreamingAdapter, _events, _session, seeded  # noqa: F401
@@ -56,7 +56,7 @@ class RateLimitAdapter(StreamingAdapter):
 @pytest.fixture
 def no_wait(monkeypatch):
     # 判据关心的是"有没有退避重试"，不是真的等 1.5 秒；等待秒数由纯函数单独钉。
-    monkeypatch.setattr(graph, "RATE_LIMIT_BASE_DELAY_SECONDS", 0.0)
+    monkeypatch.setattr(model_helpers, "RATE_LIMIT_BASE_DELAY_SECONDS", 0.0)
 
 
 async def test_one_429_is_retried_then_the_task_succeeds(seeded, tmp_path, no_wait):
