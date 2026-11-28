@@ -4,6 +4,12 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02n：AgentState 外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/state.py`，移出 `AgentState`；graph.py 保留
+    同名导入；移除无用 `TypedDict`。
+  - 验证：导入检查通过；图状态/计划/续跑/Prompt **55 passed**。
+  - 未做：`AgentSession`、各节点、`turn_reminders` 仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02n-claude.md`
 - [ ] **ARCH-02m：首轮消息装配外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/messages.py`，移出 `clock_note`、
     `initial_messages`；graph.py 保留同名导入。
