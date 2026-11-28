@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-02o（对话提醒与工具调用形状外移）**
-- 状态：**READY_FOR_QA（02m 全量已通过；n/o 待统一复跑）**
+- 状态：**READY_FOR_QA（全量已通过）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -20,6 +20,9 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-28 ARCH-02n/o 分段全量回归（Claude）**：两段合计
+    **5172 passed / 24 skipped / 3 deselected**（A 2003，12:53；B 3169，
+    16:51；`logs/pytest-arch02no-a/b-2026-11-28.log`）。
   - **2026-11-28 ARCH-02o 提醒外移（Claude）**：新增
     `services/agent/reminders.py`，移出 `turn_reminders`、`_turns_since_tool`、
     `tool_call_name`、`tool_call_args` 与待办阈值；graph.py 保留同名导入。

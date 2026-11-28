@@ -25,13 +25,15 @@ graph 深度拆分：把对话侧提醒与工具调用形状读取移到 `agent/
 |---|---|---|
 | `import graph` / `import reminders` | **imports_ok** | 再导出对象同一 |
 | `test_plan_workflow_v397 + test_agent_v04 + test_agent_continuation_v25` | **51 passed** | 计划提醒、待办催办、图主路径 |
-| 全量 | 未跑（纯函数外移） | — |
+| 分段全量 A–L | **2003 passed / 3 deselected** | 12:53，`logs/pytest-arch02no-a-2026-11-28.log` |
+| 分段全量 M–Z | **3169 passed / 24 skipped** | 16:51，`logs/pytest-arch02no-b-2026-11-28.log` |
+| 合计 | **5172 passed / 24 skipped / 3 deselected** | 全量绿 |
 
 ## 风险与需要审查的点
 
 - **依赖方向**：`reminders` 依赖 `plan_mode`、`permissions.MODE_PLAN`，无循环导入。
 - **行为逐字保留**：提醒顺序、阈值、计划模式分支与工具名读取均未改。
-- **全量未跑**：与 02n 一起在下一批统一复跑。
+- **全量已通过**：与 02n 同批，分段合计 5172 passed。
 
 ## 建议人工验收
 
