@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02o：对话提醒与工具调用形状外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/reminders.py`，移出 `turn_reminders`、
+    `_turns_since_tool`、`tool_call_name`、`tool_call_args` 与待办阈值常量；
+    graph.py 保留同名导入。
+  - 验证：导入检查通过；计划提醒/图主路径 **51 passed**。
+  - 未做：AgentSession、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02o-claude.md`
 - [ ] **ARCH-02n：AgentState 外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/state.py`，移出 `AgentState`；graph.py 保留
     同名导入；移除无用 `TypedDict`。
