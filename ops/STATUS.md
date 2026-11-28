@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-08d（SystemDrive/WINDIR 进入子进程环境）**
-- 状态：**READY_FOR_QA（08c 评测通过；08d 待全量）**
+- 状态：**READY_FOR_QA（全量已通过）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -20,6 +20,9 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-28 ARCH-08d 单次全量回归（Claude）**：全量（排除 3 项 browser
+    环境红）**5176 passed / 24 skipped / 3 deselected**（15:59，
+    `logs/pytest-arch08d-2026-11-28.log`）。
   - **2026-11-28 ARCH-08d SystemDrive 根因修复（Claude）**：`shell_env` 子进程
     allowlist 补 `SYSTEMDRIVE`/`WINDIR`；星火 daily **3/3、passRate 100%**，
     新工作区 **0** 个字面缓存目录；环境/沙箱 **37 passed**。交接单

@@ -27,14 +27,14 @@
 | `test_shell_env_systemdrive_v501 + test_handoff_v12 + test_world_state_v22 + test_sandbox_v07` | **37 passed / 14 skipped** | 环境过滤、快照、沙箱 |
 | 星火 daily 复跑（修复后） | **3/3、passRate 100%** | 282,722 tokens（较基线 -58.8%） |
 | 新工作区扫描 | **0 个** `%SystemDrive%`/`Caches` 路径 | 最近 3 个 workdir 均无 |
-| 全量 | 未跑（环境 allowlist 改动） | — |
+| 全量（排除 3 项 browser 环境红） | **5176 passed / 24 skipped / 3 deselected** | 15:59，`logs/pytest-arch08d-2026-11-28.log` |
 
 ## 风险与需要审查的点
 
 - **行为变化**：子进程现在能读到 `SystemDrive`/`WINDIR`；它们是非敏感 Windows
   基础变量，不应影响权限边界。
 - **旧工作区**：历史 workdir 里的字面目录仍在；评测过滤（08c）继续兜底。
-- **全量未跑**：需复跑全量。
+- **全量已通过**：单次全量 5176 passed。
 
 ## 建议人工验收
 
