@@ -25,14 +25,14 @@ graph 深度拆分：把对话历史的轻量操作移到 `agent/chat_history.py
 |---|---|---|
 | `import graph` / `import chat_history` | **imports_ok** | 再导出对象同一 |
 | `test_claude_fork_v30 + test_image_passthrough_v427 + test_agent_continuation_v25 + test_agent_v04 + test_prompt_clock_v54` | **56 passed** | fork、图片、续跑、时钟 |
-| 全量 | 未跑（纯函数外移） | — |
+| 全量（排除 3 项 browser 环境红） | **5172 passed / 24 skipped / 3 deselected** | 18:17，`logs/pytest-arch02p-2026-11-28.log` |
 
 ## 风险与需要审查的点
 
 - **依赖方向**：`chat_history` 依赖 `notifications.authored` 与
   `models.base.ChatMessage`，无循环导入。
 - **行为逐字保留**：插入位置、fork 剪裁、最后一句用户文本与关键词扫描均未改。
-- **全量未跑**：建议与下一批拆分一起复跑。
+- **全量已通过**：单次全量 5172 passed。
 
 ## 建议人工验收
 

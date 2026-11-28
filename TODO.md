@@ -8,7 +8,8 @@
   - 范围：新增 `services/agent/chat_history.py`，移出 `attach_vision_images`、
     `_insert_handoff`、`_fork_history`、`_last_user_text`、
     `_effort_keyword_text`；graph.py 保留同名导入。
-  - 验证：导入检查通过；fork/图片/续跑/时钟 **56 passed**。
+  - 验证：导入检查通过；fork/图片/续跑/时钟 **56 passed**；全量（排除 3 项
+    browser 环境红）**5172 passed / 24 skipped / 3 deselected**。
   - 未做：AgentSession、各节点、`_overflow_writer` 仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02p-claude.md`
 - [ ] **ARCH-02o：对话提醒与工具调用形状外移** — **READY_FOR_QA**
