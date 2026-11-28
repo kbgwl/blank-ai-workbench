@@ -23,10 +23,10 @@
   - **2026-11-28 ARCH-08a Prompt 分层（Claude）**：`tool_profile` 增加
     daily → lean 分支，日常场景默认 lean；新增分层/哈希/工具视图判据。
     评测后端 8060 原为 11-15 旧进程，已按原环境重启并补迁移 0038；星火
-    daily 当前代码 **3/3 解出、686,764 tokens**，lean 对照 **3/3、
-    307,065 tokens（-55.3%）**。报告 `passRate` 为 0% 是 Agent 在工作区
-    建了字面 `%SystemDrive%` 目录（文件纪律失败），不影响 solved/testPass。
-    默认设置复跑被系统低内存中止。交接单
+    daily 当前代码 **3/3 解出、686,764 tokens**；lean 对照 **3/3、
+    307,065 tokens**；默认设置复跑 **3/3、253,941 tokens（-63.0%）**。
+    报告 `passRate` 为 0% 是 Agent 在工作区建了字面 `%SystemDrive%` 目录
+    （文件纪律失败），不影响 solved/testPass。交接单
     `ops/HANDOFFS/T-LAUNCH-ARCH-08a-claude.md`。
   - **2026-11-27 ARCH-03b 分段全量回归（Claude）**：两段合计
     **5168 passed / 24 skipped / 3 deselected**（A 2003，10:17；B 3165，

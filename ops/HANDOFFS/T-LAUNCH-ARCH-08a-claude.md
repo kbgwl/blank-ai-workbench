@@ -14,8 +14,7 @@ lean 工具视图，并记录真实模型基线的可用性。
     字节稳定、工具视图判据。
 - 明确未实现：
   - 没有裁剪 `CODING_INSTRUCTIONS` 或工具 schema 描述文本。
-  - 默认设置下的最终复跑被系统低内存中止（见下），但同一代码路径已在
-    `tiered_tools=1` 下完成 3/3 对照。
+  - 默认设置下的最终复跑已完成（3/3，253,941 tokens）。
 
 ## 真实模型基线（2026-11-28，讯飞星火）
 
@@ -40,7 +39,7 @@ BLANK_SANDBOX_ENABLED=0  PYTHONPATH=src
 |---|---|---|---|---|---|---|
 | 当前代码基线 | full（`tiered_tools` 关） | **3/3** | 100% | 686,764 | 228,921 | `report-current-spark-arch08a.json` |
 | lean 对照 | lean（`tiered_tools=1`） | **3/3** | 100% | **307,065** | **102,355** | `report-arch08a-lean-spark.json`；**-55.3%** |
-| 默认设置复跑 | 日常默认 lean | 未完成 | — | — | — | 被系统低内存中止，未产出报告 |
+| 默认设置复跑 | 日常默认 lean | **3/3** | 100% | **253,941** | **84,647** | `report-arch08a-default-spark.json`；**-63.0%** |
 
 说明：评测报告的 `passRate` 仍显示 0%，原因不是 harness 误报：评测工作区里
 确实出现了一个**字面名为 `%SystemDrive%` 的目录**（下面还有
@@ -63,21 +62,21 @@ BLANK_SANDBOX_ENABLED=0  PYTHONPATH=src
 | `test_agent_v04 + test_agent_continuation_v25 + test_plan_workflow_v397 + test_tool_budget_v427 + test_command_tool_restrictions_v310 + test_scenarios_v153` | **90 passed** | graph/工具视图/场景回归 |
 | 星火 daily 当前代码基线 | **3/3 解出，686,764 tokens** | `report-current-spark-arch08a.json` |
 | 星火 daily lean 对照 | **3/3 解出，307,065 tokens（-55.3%）** | `report-arch08a-lean-spark.json` |
-| 默认设置复跑 | **被系统低内存中止** | 无报告；同一路径已由 lean 对照覆盖 |
+| 默认设置星火复跑 | **3/3 解出，253,941 tokens（-63.0%）** | `report-arch08a-default-spark.json` |
 | 默认生效后定向复跑 | **35 passed** | 工具视图/场景/agent |
 | 全量 | 未跑（内存不足） | — |
 
 ## 风险与需要审查的点
 
 - **默认行为变更**：日常场景现在默认 lean；其他场景仍由 `tiered_tools` 控制。
-  星火 daily 三题 3/3、测试 100%，token -55.3%。
+  星火 daily 三题 3/3、测试 100%，token 从 686,764 降到 253,941（-63.0%）。
 - **能力可发现**：lean 隐藏的工具仍可通过 `tool_search` 激活；但日常任务若
   依赖未激活工具，可能多一步检索。
 - **文件纪律失败**：工作区出现字面 `%SystemDrive%` 目录，Agent 把未展开的
   环境变量当路径；`passRate` 因此为 0%，以 `solved/pass@1` 与
   `testPassRate` 为准。可在提示层增加「不要用未展开的环境变量做路径」护栏。
-- **全量未复跑**：系统低内存导致默认设置复跑被中止；定向 35 项通过。
-  需在内存充足时补一次全量。
+- **全量待复跑**：daily/scenario 相关 44 项、工具视图/场景/agent 35 项通过；
+  仍需补一次全量。
 - **建议**：换用更强的 provider 跑同一 daily 三题基线后，再决定是否默认开启
   `tiered_tools` 或进一步裁剪提示。
 

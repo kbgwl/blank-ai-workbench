@@ -7,9 +7,10 @@
 - [ ] **ARCH-08a：Prompt 分层与日常工具视图** — **READY_FOR_QA（部分）**
   - 范围：`tool_profile` 增加 daily → lean 分支；`_scope_tools` 让日常场景
     默认 lean（其他场景仍受 `tiered_tools` 保护）。新增分层/哈希/工具视图判据。
-  - 验证：定向 **51 + 90 + 35 passed**；星火 daily 当前代码 **3/3 解出、
-    686,764 tokens**；lean 对照 **3/3、307,065 tokens（-55.3%）**。
-  - 未做：默认设置下的最终复跑被系统低内存中止；未裁剪提示/工具描述文本。
+  - 验证：定向 **51 + 90 + 35 + 44 passed**；星火 daily 当前代码
+    **3/3 解出、686,764 tokens**；lean 对照 **3/3、307,065 tokens**；
+    默认设置复跑 **3/3、253,941 tokens（-63.0%）**。
+  - 未做：未裁剪提示/工具描述文本；全量待复跑。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-08a-claude.md`
 - [ ] **ARCH-03b：同步 `/run` 退役开关** — **READY_FOR_QA**
   - 范围：新增 `BLANK_RUN_ENDPOINT_RETIRED` 开关；`/run` 统一带
