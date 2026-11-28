@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-08d：SystemDrive/WINDIR 进入子进程环境** — **READY_FOR_QA**
+  - 范围：`shell_env` allowlist 补 `SYSTEMDRIVE`/`WINDIR`，修掉 Windows
+    字体缓存按字面 `%SystemDrive%` 落盘的根因；08c 评测过滤保留兜底。
+  - 验证：环境/沙箱 **37 passed**；星火 daily **3/3、passRate 100%**；
+    新工作区 **0** 个 `%SystemDrive%`/`Caches` 路径。
+  - 未做：未清理历史 workdir；全量待复跑。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-08d-claude.md`
 - [ ] **ARCH-08c：评测脚本同步系统缓存口径** — **READY_FOR_QA**
   - 范围：`run.mjs` 新增 `isSystemCachePath()`，快照比对不再把
     `%SystemDrive%/ProgramData/.../Caches` 算成误改；与后端 SnapshotStore、

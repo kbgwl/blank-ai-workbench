@@ -37,6 +37,11 @@ MINIMAL_KEYS = (
     "PATH",
     "PATHEXT",
     "SYSTEMROOT",
+    # 只有 SYSTEMROOT 不够：字体缓存/部分 Windows API 会读 SystemDrive 拼路径。
+    # 缺失时它们把字面 `%SystemDrive%` 当相对目录，在工作区里造出一棵
+    # `%SystemDrive%/ProgramData/Microsoft/Windows/Caches` 垃圾树。
+    "SYSTEMDRIVE",
+    "WINDIR",
     "COMSPEC",
     "TEMP",
     "TMP",
@@ -58,7 +63,16 @@ MINIMAL_KEYS = (
 )
 
 # strict：只要 PATH 与语言运行时必需项，不继承任何用户自定义变量。
-STRICT_KEYS = ("PATH", "PATHEXT", "SYSTEMROOT", "COMSPEC", "TEMP", "TMP")
+STRICT_KEYS = (
+    "PATH",
+    "PATHEXT",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "COMSPEC",
+    "TEMP",
+    "TMP",
+)
 
 # 名字像密钥就一律丢弃——allowlist 也会被误配，这里是最后一道闸。
 SECRET_NAME = re.compile(
