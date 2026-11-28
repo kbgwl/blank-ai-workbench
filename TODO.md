@@ -7,7 +7,8 @@
 - [ ] **ARCH-02r：模型重试/续写辅助外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/model_helpers.py`，移出 429/transient/退路/
     输出预算/continuation 辅助；graph.py 保留同名导入；测试 patch 目标随迁。
-  - 验证：导入检查通过；重试/续写相关 **62 passed**。
+  - 验证：导入检查通过；重试/续写相关 **62 + 67 passed**；全量（排除 3 项
+    browser 环境红）**5176 passed / 24 skipped / 3 deselected**。
   - 未做：`AgentSession`、speculation/steer/guardian、各节点仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02r-claude.md`
 - [ ] **ARCH-02q：会话纯辅助外移** — **READY_FOR_QA**

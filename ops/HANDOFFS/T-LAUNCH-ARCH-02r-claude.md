@@ -29,7 +29,7 @@
 | `test_model_retry_fallback_v152 + test_output_budget_recovery_v396 + test_rate_limit_retry_v38 + test_reasoning_only_stream_v174` | **62 passed** | 429/transient/退路/续写 |
 | 修正 patch 目标后复跑 | **67 passed** | fallback/截断/重试/续写 |
 | 全量（首轮） | **2 failed** | `test_stream_fallback_budget_v173` patch 仍指向 graph |
-| 全量（修正后） | 待复跑 | — |
+| 全量（修正后） | **5176 passed / 24 skipped / 3 deselected** | 15:49，`logs/pytest-arch02r2-2026-11-28.log` |
 
 ## 风险与需要审查的点
 
@@ -37,7 +37,7 @@
   / `TRANSIENT_RETRIES` 的测试都需改到 `model_helpers`；本轮已修三处。
 - **AgentSession 仍未外移**：它依赖的辅助在减少，但 speculation/steer/guardian
   等仍是下一批。
-- **全量首轮曾红**：两例 patch 目标未改；修正后 67 项定向通过，待全量复核。
+- **全量已通过**：修正 patch 目标后 5176 passed。
 
 ## 建议人工验收
 
