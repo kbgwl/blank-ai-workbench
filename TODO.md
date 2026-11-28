@@ -4,12 +4,20 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-08c：评测脚本同步系统缓存口径** — **READY_FOR_QA**
+  - 范围：`run.mjs` 新增 `isSystemCachePath()`，快照比对不再把
+    `%SystemDrive%/ProgramData/.../Caches` 算成误改；与后端 SnapshotStore、
+    `evals/compare.mjs` 同口径。
+  - 验证：`node --check` 通过；星火 daily **3/3、passRate 100%**，
+    216,128 tokens（较基线 -68.5%）。
+  - 未做：未删工作区字面目录；未改后端/沙箱环境。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-08c-claude.md`
 - [ ] **ARCH-08b：未展开环境变量路径护栏** — **READY_FOR_QA**
   - 范围：`resolve_for_write()` 拒绝 `%VAR%` 字面路径，返回 422
     `path_unexpanded_env`；shell 命令不受影响。
   - 验证：护栏/broker/工作区 **28 passed**；全量（排除 3 项 browser 环境红）
-    **5175 passed / 24 skipped / 3 deselected**；星火 daily 复跑 3/3，
-    `passRate` 仍 0%（字面缓存目录来源不在文件工具，未解决）。
+    **5175 passed / 24 skipped / 3 deselected**；星火 daily 复跑 3/3。
+    评测 `passRate` 假 0% 已由 ARCH-08c 修正为 100%。
   - 未做：读取路径不拦；未改 cmd 展开行为；未排查沙箱/字体缓存落盘来源。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-08b-claude.md`
 - [ ] **ARCH-02p：对话历史操作外移** — **READY_FOR_QA**

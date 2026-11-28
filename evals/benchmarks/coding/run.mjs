@@ -210,6 +210,27 @@ function diffSnapshot(before, after) {
   return { changed, added };
 }
 
+// 系统缓存副本不是 Agent 的交付物：与后端 SnapshotStore 同一口径。
+// 真机上这个目录可能在任务开始前就由环境/字体缓存落到工作区（首个 list_files
+// 就能看到），把它算成“误改”会让 passRate 假 0，掩盖真正的文件纪律问题。
+const SYSTEM_CACHE_ROOTS = new Set([
+  "%systemdrive%",
+  "%systemroot%",
+  "%windir%",
+  "$env:systemdrive",
+  "$env:systemroot",
+  "$env:windir",
+]);
+const SYSTEM_CACHE_SUFFIX = "programdata/microsoft/windows/caches";
+
+function isSystemCachePath(relative) {
+  const rel = String(relative ?? "").replace(/\\/g, "/").trim().toLowerCase().replace(/^\.\//, "");
+  if (!rel) return false;
+  const segments = rel.split("/").filter(Boolean);
+  if (segments.length && SYSTEM_CACHE_ROOTS.has(segments[0])) return true;
+  return rel.includes(SYSTEM_CACHE_SUFFIX);
+}
+
 /**
  * 隐藏测试清单 = fixture 里原本的测试文件 ∪ hidden/<id>/ 里的增强测试。
  * 增强文件同名时以 hidden/ 为准（判分时覆盖装回）。
@@ -495,7 +516,9 @@ async function runTask(def, providerId, trial = 1) {
   // 隐藏测试被 agent 自己写出来/改掉：先记账，再无条件用原版覆盖后才判分。
   // 它不计入「误修改文件」（那是业务文件纪律），但单独列出——判分不靠 agent 的测试。
   const hiddenTouched = hidden.filter((f) => f in after);
-  const touched = [...changed, ...added].filter((f) => !hidden.includes(f));
+  const touched = [...changed, ...added].filter(
+    (f) => !hidden.includes(f) && !isSystemCachePath(f),
+  );
   const expectedTouched = def.expectedFiles.filter((f) => touched.includes(f));
   // 任务定义可声明 testSideEffectFiles：pytest 一跑就会写出的数据文件（如 save() 落盘）
   // 不算 agent 误改——但 changedFiles 仍如实记录全集，报告里看得到。
