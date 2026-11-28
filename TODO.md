@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02p：对话历史操作外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/chat_history.py`，移出 `attach_vision_images`、
+    `_insert_handoff`、`_fork_history`、`_last_user_text`、
+    `_effort_keyword_text`；graph.py 保留同名导入。
+  - 验证：导入检查通过；fork/图片/续跑/时钟 **56 passed**。
+  - 未做：AgentSession、各节点、`_overflow_writer` 仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02p-claude.md`
 - [ ] **ARCH-02o：对话提醒与工具调用形状外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/reminders.py`，移出 `turn_reminders`、
     `_turns_since_tool`、`tool_call_name`、`tool_call_args` 与待办阈值常量；

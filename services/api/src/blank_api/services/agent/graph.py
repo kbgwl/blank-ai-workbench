@@ -40,6 +40,13 @@ from blank_api.services.agent.closure_delivery import (
     _workspace_root,
     _write_closure,
 )
+from blank_api.services.agent.chat_history import (
+    _effort_keyword_text,
+    _fork_history,
+    _insert_handoff,
+    _last_user_text,
+    attach_vision_images,
+)
 from blank_api.services.agent.claims import (
     _VERIFY_CLAIM_RE,
     _enforce_validation_claim,
@@ -2366,23 +2373,6 @@ def _delegated_usage(tool: str, data: dict) -> dict:
     return {key: value for key, value in usage.items() if key != "latency_ms"}
 
 
-def attach_vision_images(chat: list[ChatMessage], images: Sequence[dict] | None) -> None:
-    """把这一轮的图片挂到最后一条 user 消息上。
-
-    挂最后一条而不是第一条：历史里也有 user，第一条往往属于上一轮——把今天的图
-    挂到昨天的问题上，模型会拿它去回答一件早就结束的事。
-
-    也不写回 state：state 会进检查点，base64 落库是十几兆的放大。这里改的是
-    这一趟请求用的临时对象，请求发完就没了。
-    """
-    if not images:
-        return
-    for message in reversed(chat):
-        if message.role == "user":
-            message.images = list(images)
-            return
-
-
 async def _settle_background_subagents(session: AgentSession) -> dict:
     """任务收尾前给后台子代理一个有界等待窗口，并把结果写进事件流。"""
     runner = getattr(getattr(session, "context", None), "subagent_runner", None)
@@ -2400,39 +2390,6 @@ async def _settle_background_subagents(session: AgentSession) -> dict:
             },
         )
     return outcome
-
-
-def _insert_handoff(messages: list[dict], block: str, *, run_id: str = "") -> list[dict]:
-    """交接笔记放在尾部，而不是系统提示之后。
-
-    提示词缓存按"最长的相同前缀"计价，往中间插一条新消息会让它之后的全部内容失效，
-    等于每次压缩都把整段历史重新算一遍。放到尾部只改动结尾，前缀仍然可复用。
-
-    位置选在最后一条 user 指令之前：指令保持最后一条，模型才会把它当"这次要做的事"。
-    """
-    if not block:
-        return list(messages)
-    entry = authored({"role": "system", "content": block}, run_id)
-    for index in range(len(messages) - 1, -1, -1):
-        if messages[index].get("role") == "user":
-            return [*messages[:index], entry, *messages[index:]]
-    return [*messages, entry]
-
-
-def _fork_history(messages: list[dict]) -> list[dict]:
-    """fork 能继承的对话：去掉还没拿到回执的那一次工具交换。
-
-    节点开始时 state 里的最后一条是模型刚发出的 assistant(tool_calls)，它的
-    回执要等这一批工具跑完才写回去。把这种半截交换交给分身，消息序列会变成
-    「assistant(tool_calls) 后面直接跟 user」——多数供应商直接 400。剪掉它，
-    分身就从最后一条完整消息（通常是用户的提问）之后接着做。
-    """
-    trimmed = list(messages)
-    if trimmed:
-        last = trimmed[-1]
-        if str(last.get("role") or "") == "assistant" and last.get("tool_calls"):
-            trimmed.pop()
-    return trimmed
 
 
 # 溢出结果的落盘目录。放在 .blank 下：它是运行时证据，不进仓库，也不占交付目录。
@@ -2589,41 +2546,6 @@ async def _append_tool_response(
         else:
             extra.append(image_message)
     return messages + extra
-
-
-def _last_user_text(state: AgentState) -> str:
-    """取最后一条用户消息。多轮追问时按"最新这句"判意图，而不是原始任务目标。"""
-    for item in reversed(state.get("messages") or []):
-        if item.get("role") != "user":
-            continue
-        content = item.get("content")
-        if isinstance(content, str) and content.strip():
-            return content.strip()
-        if isinstance(content, list):
-            text = "".join(
-                str(part.get("text") or "")
-                for part in content
-                if isinstance(part, dict) and part.get("type") in (None, "text")
-            ).strip()
-            if text:
-                return text
-    return ""
-
-
-def _effort_keyword_text(messages: list[dict]) -> str:
-    """取本轮用户输入里供关键词扫描的文本（ultrathink / ultracode）。
-
-    只扫真实的用户消息：工具回执也是 user 角色但带 ``tool_call_id``，
-    不是人的输入，扫到它没有意义。多条用户消息（追问、插话）一起拼上。
-    """
-    parts: list[str] = []
-    for item in messages:
-        if item.get("role") != "user" or item.get("tool_call_id"):
-            continue
-        content = item.get("content")
-        if isinstance(content, str) and content.strip():
-            parts.append(content)
-    return "\n".join(parts)
 
 
 async def create_plan_node(state: AgentState, session: AgentSession) -> AgentState:
