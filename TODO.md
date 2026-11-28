@@ -8,8 +8,9 @@
   - 范围：`resolve_for_write()` 拒绝 `%VAR%` 字面路径，返回 422
     `path_unexpanded_env`；shell 命令不受影响。
   - 验证：护栏/broker/工作区 **28 passed**；全量（排除 3 项 browser 环境红）
-    **5175 passed / 24 skipped / 3 deselected**。
-  - 未做：读取路径不拦；未改 cmd 展开行为。
+    **5175 passed / 24 skipped / 3 deselected**；星火 daily 复跑 3/3，
+    `passRate` 仍 0%（字面缓存目录来源不在文件工具，未解决）。
+  - 未做：读取路径不拦；未改 cmd 展开行为；未排查沙箱/字体缓存落盘来源。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-08b-claude.md`
 - [ ] **ARCH-02p：对话历史操作外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/chat_history.py`，移出 `attach_vision_images`、

@@ -22,7 +22,9 @@
 - 最近验证：
   - **2026-11-28 ARCH-08b 单次全量回归（Claude）**：全量（排除 3 项 browser
     环境红）**5175 passed / 24 skipped / 3 deselected**（16:00，
-    `logs/pytest-arch08b-2026-11-28.log`）。
+    `logs/pytest-arch08b-2026-11-28.log`）。星火 daily 复跑 **3/3、
+    244,514 tokens**，但字面 `%SystemDrive%` 缓存目录仍出现，`passRate` 仍
+    0%；来源不在文件工具，待单独排查沙箱/字体缓存。
   - **2026-11-28 ARCH-08b 未展开路径护栏（Claude）**：`resolve_for_write()` 拒绝
     `%VAR%` 字面路径（422 `path_unexpanded_env`），shell 不受影响；护栏/
     broker/工作区 **28 passed**。交接单
