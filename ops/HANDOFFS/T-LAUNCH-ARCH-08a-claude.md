@@ -39,6 +39,7 @@ lean 工具视图，并记录真实模型基线的可用性。
 | 命令 | 结果 | 摘要 |
 |---|---|---|
 | `test_prompt_layers_v499 + test_output_styles_v47 + test_anti_ai_output_v190 + test_scenarios_v153` | **51 passed** | 分层、哈希、场景、工具视图 |
+| `test_agent_v04 + test_agent_continuation_v25 + test_plan_workflow_v397 + test_tool_budget_v427 + test_command_tool_restrictions_v310 + test_scenarios_v153` | **90 passed** | graph/工具视图/场景回归 |
 | daily 真实基线（GLM） | **0/3 通过，53,735 tokens** | `evals/benchmarks/daily/report-baseline-arch08a.json` |
 | daily 真实基线（mistral） | **不可用（0 tokens）** | `...report-baseline-mistral-arch08a.json` |
 | 全量 | 未跑（默认行为不变） | — |
@@ -50,6 +51,8 @@ lean 工具视图，并记录真实模型基线的可用性。
 - **能力可发现**：lean 隐藏的工具仍可通过 `tool_search` 激活；但日常任务若
   依赖未激活工具，可能多一步检索。
 - **评测缺口**：没有可用质量基线，不能宣称 token 降幅与通过率双赢。
+- **全量未复跑**：当时可用内存约 1.7GB，未再次跑全量；默认行为不变，定向
+  141 项通过。需在内存充足时补一次全量。
 - **建议**：换用更强的 provider 跑同一 daily 三题基线后，再决定是否默认开启
   `tiered_tools` 或进一步裁剪提示。
 

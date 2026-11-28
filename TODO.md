@@ -7,7 +7,7 @@
 - [ ] **ARCH-08a：Prompt 分层与日常工具视图** — **READY_FOR_QA（部分）**
   - 范围：`tool_profile` 增加 daily → lean 分支，`_scope_tools` 传场景；
     仅在 `tiered_tools` 开关开启时生效。新增分层/哈希/工具视图判据。
-  - 验证：定向 **51 passed**；GLM daily 基线 **0/3 通过、53,735 tokens**；
+  - 验证：定向 **51 + 90 passed**；GLM daily 基线 **0/3 通过、53,735 tokens**；
     mistral 基线不可用。
   - 未做：未改默认开关；未裁剪提示/工具描述；无“改动后 token+通过率”对照。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-08a-claude.md`

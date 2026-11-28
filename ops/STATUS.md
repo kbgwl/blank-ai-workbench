@@ -22,7 +22,8 @@
 - 最近验证：
   - **2026-11-28 ARCH-08a Prompt 分层（Claude）**：`tool_profile` 增加
     daily → lean 分支（仅 `tiered_tools` 开启时生效）；新增分层/哈希/工具视图
-    判据 **51 passed**。真实 daily 基线：GLM **0/3、53,735 tokens**，
+    判据 **51 passed**，graph/工具视图回归 **90 passed**。真实 daily 基线：
+    GLM **0/3、53,735 tokens**，
     mistral 不可用；默认开关未改。交接单
     `ops/HANDOFFS/T-LAUNCH-ARCH-08a-claude.md`。
   - **2026-11-27 ARCH-03b 分段全量回归（Claude）**：两段合计
