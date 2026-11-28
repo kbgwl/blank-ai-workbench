@@ -4,6 +4,12 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-08b：未展开环境变量路径护栏** — **READY_FOR_QA**
+  - 范围：`resolve_for_write()` 拒绝 `%VAR%` 字面路径，返回 422
+    `path_unexpanded_env`；shell 命令不受影响。
+  - 验证：护栏/broker/工作区 **28 passed**。
+  - 未做：读取路径不拦；未改 cmd 展开行为。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-08b-claude.md`
 - [ ] **ARCH-02p：对话历史操作外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/chat_history.py`，移出 `attach_vision_images`、
     `_insert_handoff`、`_fork_history`、`_last_user_text`、

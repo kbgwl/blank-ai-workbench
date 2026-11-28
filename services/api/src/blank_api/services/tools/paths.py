@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -26,8 +27,24 @@ def resolve_existing(root: Path, relative: str) -> Path:
     return resolve_inside(root, relative)
 
 
+# Windows 环境变量写法（%SystemDrive% / %USERPROFILE%）。文件工具收到这种路径时，
+# 它是**字面量**——不会像 cmd 那样展开。真机 daily-001 就因此在工作区里造出了
+# 一个名为 `%SystemDrive%` 的目录树，被评测判成误改。shell 命令里的变量仍由
+# cmd.exe 展开，这里只拦文件工具的直接路径。
+_UNEXPANDED_ENV = re.compile(r"%[A-Za-z_][A-Za-z0-9_]*%")
+
+
 def resolve_for_write(root: Path, relative: str) -> Path:
     """Path safety for files whose parent directories may not exist yet."""
+    if _UNEXPANDED_ENV.search(str(relative or "")):
+        raise ApiError(
+            code="path_unexpanded_env",
+            message=(
+                "路径里含未展开的环境变量（例如 %SystemDrive%）。文件工具不会展开它，"
+                "请改用真实路径，或把这条命令交给 run_shell 由 cmd 展开。"
+            ),
+            status_code=422,
+        )
     candidate = Path(relative)
     if candidate.is_absolute():
         raise ApiError(code="path_escape_denied", message="不允许使用绝对路径", status_code=403)
