@@ -10,7 +10,8 @@
   - 验证：定向 **51 + 90 + 35 + 44 passed**；星火 daily 当前代码
     **3/3 解出、686,764 tokens**；lean 对照 **3/3、307,065 tokens**；
     默认设置复跑 **3/3、253,941 tokens（-63.0%）**。
-  - 未做：未裁剪提示/工具描述文本；全量待复跑。
+  - 未做：未裁剪提示/工具描述文本。
+  - 全量：分段合计 **5172 passed / 24 skipped / 3 deselected**。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-08a-claude.md`
 - [ ] **ARCH-03b：同步 `/run` 退役开关** — **READY_FOR_QA**
   - 范围：新增 `BLANK_RUN_ENDPOINT_RETIRED` 开关；`/run` 统一带

@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-08a（Prompt 分层与日常工具视图）**
-- 状态：**READY_FOR_QA（部分；默认行为不变）**
+- 状态：**READY_FOR_QA（全量已通过；日常默认 lean）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -20,6 +20,9 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-28 ARCH-08a 分段全量回归（Claude）**：两段合计
+    **5172 passed / 24 skipped / 3 deselected**（A 2003，13:09；B 3169，
+    17:33；`logs/pytest-arch08a-a/b-2026-11-28.log`）。
   - **2026-11-28 ARCH-08a Prompt 分层（Claude）**：`tool_profile` 增加
     daily → lean 分支，日常场景默认 lean；新增分层/哈希/工具视图判据。
     评测后端 8060 原为 11-15 旧进程，已按原环境重启并补迁移 0038；星火

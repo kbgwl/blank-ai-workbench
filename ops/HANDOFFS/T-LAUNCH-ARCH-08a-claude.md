@@ -64,7 +64,10 @@ BLANK_SANDBOX_ENABLED=0  PYTHONPATH=src
 | 星火 daily lean 对照 | **3/3 解出，307,065 tokens（-55.3%）** | `report-arch08a-lean-spark.json` |
 | 默认设置星火复跑 | **3/3 解出，253,941 tokens（-63.0%）** | `report-arch08a-default-spark.json` |
 | 默认生效后定向复跑 | **35 passed** | 工具视图/场景/agent |
-| 全量 | 未跑（内存不足） | — |
+| daily/scenario 筛选 | **44 passed** | 日常与场景相关用例 |
+| 分段全量 A–L | **2003 passed / 3 deselected** | 13:09，`logs/pytest-arch08a-a-2026-11-28.log` |
+| 分段全量 M–Z | **3169 passed / 24 skipped** | 17:33，`logs/pytest-arch08a-b-2026-11-28.log` |
+| 合计 | **5172 passed / 24 skipped / 3 deselected** | 全量绿 |
 
 ## 风险与需要审查的点
 
@@ -75,8 +78,7 @@ BLANK_SANDBOX_ENABLED=0  PYTHONPATH=src
 - **文件纪律失败**：工作区出现字面 `%SystemDrive%` 目录，Agent 把未展开的
   环境变量当路径；`passRate` 因此为 0%，以 `solved/pass@1` 与
   `testPassRate` 为准。可在提示层增加「不要用未展开的环境变量做路径」护栏。
-- **全量待复跑**：daily/scenario 相关 44 项、工具视图/场景/agent 35 项通过；
-  仍需补一次全量。
+- **全量已通过**：分段合计 **5172 passed / 24 skipped / 3 deselected**。
 - **建议**：换用更强的 provider 跑同一 daily 三题基线后，再决定是否默认开启
   `tiered_tools` 或进一步裁剪提示。
 
