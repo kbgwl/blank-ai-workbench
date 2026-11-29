@@ -16,6 +16,7 @@ from pathlib import Path
 API = Path(__file__).resolve().parent.parent
 PY = API / ".venv" / "Scripts" / "python.exe"
 GRAPH = API / "src" / "blank_api" / "services" / "agent" / "graph.py"
+SUMMARIZE = API / "src" / "blank_api" / "services" / "agent" / "nodes" / "summarize.py"
 RUNTIME = API / "src" / "blank_api" / "services" / "agent" / "runtime.py"
 STATE = API / "src" / "blank_api" / "services" / "agent" / "workspace_state.py"
 WORKSPACE_TESTS = "tests/test_workspace_state_externalize_v169.py"
@@ -46,7 +47,7 @@ SELF_TEST_RULE = (
 MUTATIONS = [
     (
         "A_正常收尾不再外移状态",
-        GRAPH,
+        SUMMARIZE,
         "    delivery_state = await _quarantine_scratch(state, session, node)\n"
         "    await _externalize_workspace_state(delivery_state, session, node)\n",
         "    delivery_state = await _quarantine_scratch(state, session, node)\n",

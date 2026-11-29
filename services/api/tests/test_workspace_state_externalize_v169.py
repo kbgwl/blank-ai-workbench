@@ -20,6 +20,7 @@ from blank_api.db import get_session_factory
 from blank_api.models.task import AgentEvent
 from blank_api.services.agent import graph
 from blank_api.services.agent.events import EventRecorder
+from blank_api.services.agent.nodes import summarize as summarize_module
 from blank_api.services.agent.runtime import AgentRuntime
 from blank_api.services.agent.workspace_state import externalize, workspace_slug
 
@@ -185,7 +186,7 @@ def test_summarize_result_externalizes_before_writing_delivery(tmp_path: Path, m
     async def _no_wait(_session):
         return {"waited_seconds": 0.0, "finished": [], "cancelled": []}
 
-    monkeypatch.setattr(graph, "_settle_background_subagents", _no_wait)
+    monkeypatch.setattr(summarize_module, "_settle_background_subagents", _no_wait)
     state = {
         "messages": [{"role": "user", "content": "做个官网"}],
         "tool_results": [

@@ -4,6 +4,21 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02w：收尾节点主体外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/nodes/summarize.py`（513 行），移出
+    `_summarize_result_body`、清场/外移/清单/快照差异、防假完成与提示词辅助；
+    `summarize_result_node` 与 Stop 钩子函数留在 graph.py；graph.py 3,829 →
+    **3,322 行**，保留同名导入。
+  - 验证：导入检查通过；收尾/交付相关 5 文件 **71 passed**；相关 18 文件
+    **367 passed**；全量见交接单。
+  - 未做：create_plan/execute_action 节点、graph_builder、Stop 钩子仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02w-claude.md`
+- [ ] **ARCH-02v：审查节点外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/nodes/review.py`（170 行），承接
+    `review_result_node`；graph.py 3,997 → **3,829 行**，保留同名导入。
+  - 验证：导入检查通过；审查/验收相关 11 文件 **162 passed**。
+  - 未做：`_enforce_*` 系列随 02w 外移；execute/create_plan 仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02v-claude.md`
 - [ ] **ARCH-02u：验证节点与审批辅助外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/nodes/validation.py`（426 行）、
     `services/agent/approval.py`（53 行）、`services/agent/transitions.py`（24 行）；
