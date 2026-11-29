@@ -17,7 +17,7 @@ import pytest
 
 from blank_api.db import get_session_factory
 from blank_api.models.task import AgentEvent
-from blank_api.services.agent import graph
+from blank_api.services.agent import graph, session as agent_session
 from blank_api.services.models.base import (
     ChatMessage,
     ModelError,
@@ -91,7 +91,7 @@ def sleep_spy(monkeypatch):
         waits.append(seconds)
 
     monkeypatch.setattr(
-        graph,
+        agent_session,
         "asyncio",
         SimpleNamespace(sleep=fake_sleep, to_thread=asyncio.to_thread, gather=asyncio.gather),
     )

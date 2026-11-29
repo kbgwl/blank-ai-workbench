@@ -522,8 +522,8 @@ def test_worktree夹具真产出独有文件的副本(tmp_path: Path) -> None:
 
 
 def test_包装语常量不许与产品文案漂移() -> None:
-    src = (REPO / "services/api/src/blank_api/services/agent/graph.py").read_text(encoding="utf-8")
-    assert lib.WAKE_WRAPPER in src, "graph.py 改了唤醒文案，装置的 floor 判据就要同步改"
+    src = (REPO / "services/api/src/blank_api/services/agent/session.py").read_text(encoding="utf-8")
+    assert lib.WAKE_WRAPPER in src, "session.py 改了唤醒文案，装置的 floor 判据就要同步改"
     assert len(lib.WAKE_WRAPPER) == 14, "包装语长度变了 = 编码格 floor 的算法要重算"
 
 
