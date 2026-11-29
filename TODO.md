@@ -4,6 +4,12 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02s：插话与守护审阅外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/session_actions.py`，移出 `drain_steer`、
+    `guardian_review_of`、`guardian_reviews_for`；graph.py 保留同名导入。
+  - 验证：导入检查通过；插话/守护 **73 passed**。
+  - 未做：`AgentSession`、speculation 辅助、各节点仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02s-claude.md`
 - [ ] **ARCH-02r：模型重试/续写辅助外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/model_helpers.py`，移出 429/transient/退路/
     输出预算/continuation 辅助；graph.py 保留同名导入；测试 patch 目标随迁。
