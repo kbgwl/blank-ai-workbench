@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02t：AgentSession 外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/session.py`，整体移出 `AgentSession`、
+    `EMPTY_RESPONSE_NUDGE`、`_never_cancelled`；graph.py 保留同名导入。
+    graph.py 约 9,457 → **4,208 行**。
+  - 验证：导入检查通过；会话主路径 **161 passed**。
+  - 未做：各节点、graph_builder/gates/recovery 仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02t-claude.md`
 - [ ] **ARCH-02s：插话与守护审阅外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/session_actions.py`，移出 `drain_steer`、
     `guardian_review_of`、`guardian_reviews_for`；graph.py 保留同名导入。
