@@ -28,14 +28,19 @@
 |---|---|---|
 | `import graph` / `import session` | **imports_ok** | 同一个 AgentSession 对象 |
 | `test_agent_v04 + continuation + stream_output + rate_limit + budget + commands + parity + guardian` | **161 passed** | 会话主路径 |
-| 全量 | 未跑（类整体外移） | — |
+| 全量（首轮） | **4 failed** | retry-after 的 asyncio patch 与唤醒文案仍指向 graph |
+| 修正后复跑 | **14 passed** | retry-after + 文案漂移 |
+| 全量（修正后） | 待复跑 | — |
 
 ## 风险与需要审查的点
 
 - **循环导入**：已验证 session.py 可独立导入，graph 再导出正常。
 - **模块体积**：session.py 1,686 行，仍是后续方法拆分的对象；但 graph 已从
   9,457 降到约 **4,208 行**。
-- **全量未跑**：必须复跑全量。
+- **测试 patch/文案目标**：`test_retry_after_v39` 的 asyncio 注入改到
+  `agent.session`；`test_realmodel_device_v120` 的唤醒文案检查改到
+  `session.py`。其余全量失败需以此类推排查。
+- **全量待复跑**：修正后需再次全量。
 
 ## 建议人工验收
 
