@@ -16,7 +16,7 @@
   - 常量与思考提示：`DEEP_THINK_TOKENS`、`MAX_THINK_NUDGES`、
     `MAX_REMEDIATION_ROUNDS`、`MAX_ACT_NUDGES`、`MODE_TOOL_NAMES`、
     `OVERFLOW_DIR/KEEP`、`MUTATING_TOOL_NAMES`、`think_overrun_note`。
-- graph.py 3,322 → **764 行**；旧导入路径全部保留（测试与 runtime 仍在用）。
+- graph.py 2,978 → **764 行**；旧导入路径全部保留（测试与 runtime 仍在用）。
 - 明确未实现：`assumption_ledger`、`_with_delivery_notes`、Stop 钩子、
   `summarize_result_node`、路由与 `build_agent_graph` 仍在 graph.py。
 

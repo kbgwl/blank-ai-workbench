@@ -33,7 +33,7 @@
     环境红）**5176 passed / 24 skipped / 3 deselected**（15:59，
     `logs/pytest-arch02y3-2026-11-29.log`；首次复跑被低内存中止，无结论）。
   - **2026-11-29 ARCH-02y 执行节点外移（Claude）**：新增
-    `nodes/execute.py`（2,401 行），graph.py 3,322 → **764 行**；执行/审批/
+    `nodes/execute.py`（2,401 行），graph.py 2,978 → **764 行**；执行/审批/
     钩子/并发/重放相关 **286 passed**。交接单
     `ops/HANDOFFS/T-LAUNCH-ARCH-02y-claude.md`。
   - **2026-11-29 ARCH-02x 全量（Claude）**：全量（排除 3 项 browser
