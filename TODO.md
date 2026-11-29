@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02x：计划节点外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/nodes/plan.py`（约 330 行），承接
+    `create_plan_node`；`READONLY_TOOLS` 移到 `directives.py`；graph.py 3,322 →
+    **2,978 行**，保留同名导入。
+  - 验证：导入检查通过；计划/意图相关 14 文件 **227 passed**；全量见交接单。
+  - 未做：execute_action 节点、graph_builder、Stop 钩子仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02x-claude.md`
 - [ ] **ARCH-02w：收尾节点主体外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/nodes/summarize.py`（513 行），移出
     `_summarize_result_body`、清场/外移/清单/快照差异、防假完成与提示词辅助；

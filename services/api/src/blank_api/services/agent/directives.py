@@ -26,6 +26,28 @@ NO_TOOLS = "no_tools"
 READ_ONLY = "read_only"
 NONE = "none"
 
+# 只读调研允许用的工具。用白名单而不是「排除写类」：新增一个会落盘的工具时，
+# 黑名单会自动放它进来，白名单则默认拦住——后者错了只是少看一处，前者错了是
+# 在用户只想听意见的时候动了他的文件。
+READONLY_TOOLS = frozenset(
+    {
+        "read_file",
+        "list_files",
+        "glob",
+        "search_code",
+        "memory_search",
+        "read_notes",
+        "web_fetch",
+        "web_search",
+        "tool_search",
+        "update_plan",
+        # 结构化目标不写工作区。只读调研恰恰最需要它：先把"算不算做完"定下来，
+        # 后面的建议才有落点，否则给完判断用户还得自己再问一遍标准。
+        "set_goal",
+        "request_user_input",
+    }
+)
+
 # 「不要忘了运行测试」是在催办，不是在禁止运行。先把这类反向说法拿掉，
 # 否则下面的「不要 + 运行」会把一次真任务判成只读。
 _FORGET = re.compile(r"(?:千万)?(?:不要|别)忘了?|(?:千万)?不要忘记")
