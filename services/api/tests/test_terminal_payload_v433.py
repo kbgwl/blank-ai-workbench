@@ -23,6 +23,7 @@ from blank_api.models.task import AgentEvent, Task
 from blank_api.services.agent import graph
 from blank_api.services.agent.events import EventRecorder
 from blank_api.services.agent.graph import AgentSession, execute_action_node
+from blank_api.services.agent.nodes import execute as execute_module
 from blank_api.services.agent.terminal import cancelled_payload, paused_payload
 from blank_api.services.tools.base import ToolContext, ToolDefinition, ToolOutcome
 from blank_api.services.tools.gateway import ToolGateway
@@ -170,7 +171,7 @@ async def test_a_tool_interrupted_mid_flight_still_carries_the_code(
     async def fake_execute_all(*_args, **_kwargs):
         return [{"status": "cancelled", "tool": "write_file"}]
 
-    monkeypatch.setattr(graph, "_execute_all", fake_execute_all)
+    monkeypatch.setattr(execute_module, "_execute_all", fake_execute_all)
 
     result = await execute_action_node(_state(), session)
 

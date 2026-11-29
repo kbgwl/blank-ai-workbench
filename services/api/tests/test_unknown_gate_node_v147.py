@@ -21,6 +21,7 @@ from blank_api.models.task import AgentEvent, Task
 from blank_api.services.agent import graph
 from blank_api.services.agent.events import EventRecorder
 from blank_api.services.agent.graph import AgentSession, execute_action_node
+from blank_api.services.agent.nodes import execute as execute_module
 from blank_api.services.tools.base import ToolContext, ToolDefinition, ToolOutcome
 from blank_api.services.tools.gateway import ToolGateway
 
@@ -126,7 +127,7 @@ def _state(pending: list[dict]) -> dict:
 
 def _answer(monkeypatch, answers: dict | None) -> None:
     """把 interrupt 换成一个"用户马上回答"的桩。位置与返回值形状都和真实一致。"""
-    monkeypatch.setattr(graph, "interrupt", lambda payload: answers or {})
+    monkeypatch.setattr(execute_module, "interrupt", lambda payload: answers or {})
 
 
 async def _events() -> list[AgentEvent]:
@@ -184,7 +185,7 @@ async def test_a_real_number_from_the_user_makes_the_rewrite_land(
     assert "13900001111" in str(first["tool_results"][0])
 
     # 下一轮按用户给的值重写：这一次应当直接放行，不再弹卡。
-    monkeypatch.setattr(graph, "interrupt", lambda payload: pytest.fail("不该再问了"))
+    monkeypatch.setattr(execute_module, "interrupt", lambda payload: pytest.fail("不该再问了"))
     second = await execute_action_node(_state([_call("电话 139-0000-1111")]), session)
     assert len(counter.calls) == 1
     assert "139-0000-1111" in counter.calls[0]["content"]

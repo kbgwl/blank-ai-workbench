@@ -149,7 +149,7 @@ def test_approval_gate_wires_action_kind_remembering():
     """
     graph_src = (
         Path(__file__).resolve().parent.parent
-        / "src" / "blank_api" / "services" / "agent" / "graph.py"
+        / "src" / "blank_api" / "services" / "agent" / "nodes" / "execute.py"
     ).read_text(encoding="utf-8")
     assert "remember_action_kind(" in graph_src
     assert 'decision.rule == "v165:high_risk"' in graph_src

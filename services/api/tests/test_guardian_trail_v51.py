@@ -467,7 +467,7 @@ async def test_a_real_reviewed_decision_is_joinable_in_evidence(env, workspace, 
 # --------------------------------------------------------------------------- #
 def _capture_interrupt(monkeypatch) -> dict:
     """把 `interrupt` 换成哨兵：只关心"卡到底出没出、卡上带了什么"。"""
-    from blank_api.services.agent import graph as graph_module
+    from blank_api.services.agent.nodes import execute as execute_module
 
     seen: dict = {}
 
@@ -478,7 +478,7 @@ def _capture_interrupt(monkeypatch) -> dict:
         seen.update(payload)
         raise _Stop
 
-    monkeypatch.setattr(graph_module, "interrupt", _stop)
+    monkeypatch.setattr(execute_module, "interrupt", _stop)
     return seen
 
 

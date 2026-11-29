@@ -4,6 +4,15 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02y：执行节点整体外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/nodes/execute.py`（2,401 行），移出执行节点及其
+    审批/提问门、钩子、并发执行、事实门、重放、回执与常量；graph.py 3,322 →
+    **764 行**；旧导入路径全部保留。
+  - 验证：导入检查通过；执行/审批/钩子/并发/重放相关 23 文件 **286 passed**；
+    全量见交接单。
+  - 未做：assumption_ledger、Stop 钩子、summarize_result_node、路由与
+    build_agent_graph 仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02y-claude.md`
 - [ ] **ARCH-02x：计划节点外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/nodes/plan.py`（约 330 行），承接
     `create_plan_node`；`READONLY_TOOLS` 移到 `directives.py`；graph.py 3,322 →

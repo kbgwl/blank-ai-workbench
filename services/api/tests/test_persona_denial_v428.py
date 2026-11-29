@@ -15,6 +15,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from blank_api.services.agent import graph as graph_module  # noqa: E402
+from blank_api.services.agent.nodes import execute as execute_module  # noqa: E402
 from blank_api.services.agent.persona import PersonaStore  # noqa: E402
 from blank_api.services.tools.gateway import ToolGateway  # noqa: E402
 from tests.test_guardian_trail_v51 import (  # noqa: E402
@@ -55,7 +56,7 @@ async def test_a_denial_with_words_teaches_the_persona(seeded, tmp_path, monkeyp
     # 第一版就是这么空跑的（`interrupt` 一次都没被调用，判据却"通过"了）。
     session.gateway = ToolGateway([_high_risk_tool()])
     answer = _Answer({"approve": False, "feedback": "先别列目录，直接用 list_files"})
-    monkeypatch.setattr(graph_module, "interrupt", answer)
+    monkeypatch.setattr(execute_module, "interrupt", answer)
 
     denied, _blocked, _hooks, denials = await graph_module._approval_gate(
         session, "agent", [_call()]
@@ -81,7 +82,7 @@ async def test_a_silent_denial_teaches_nothing(seeded, tmp_path, monkeypatch) ->
     session.gateway = ToolGateway([_high_risk_tool()])
 
     answer = _Answer({"approve": False})
-    monkeypatch.setattr(graph_module, "interrupt", answer)
+    monkeypatch.setattr(execute_module, "interrupt", answer)
     await graph_module._approval_gate(session, "agent", [_call()])
 
     assert answer.calls == 1, "审批没真的被触发——这条判据就是空跑"

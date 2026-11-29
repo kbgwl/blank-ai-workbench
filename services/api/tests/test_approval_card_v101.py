@@ -487,7 +487,7 @@ def test_every_card_site_in_source_passes_tool_scope() -> None:
     assert sites, "源码里找不到任何发卡点：这条对账已经变成空断言"
     missing = [f"{name}:{line}" for name, line, ok in sites if not ok]
     assert not missing, f"这些发卡点漏传 tool_scope（会 TypeError 或长出按下去不留账的钮）：{missing}"
-    assert {name for name, _, _ in sites} == {"graph.py", "gateway.py", "validation.py"}, sites
+    assert {name for name, _, _ in sites} == {"execute.py", "gateway.py", "validation.py"}, sites
 
 
 async def test_graph_card_site_passes_tool_scope_at_runtime(env, workspace: Path, monkeypatch):  # noqa: F811
@@ -496,16 +496,16 @@ async def test_graph_card_site_passes_tool_scope_at_runtime(env, workspace: Path
     run_shell 带命令，:func:`tool_grant_too_wide` 判宽，工具档给不起——卡上就只能有两档。
     命令必须本身需要审批：只读命令有独立的自动放行规则，不会发卡。
     """
-    import blank_api.services.agent.graph as graph_module
+    from blank_api.services.agent.nodes import execute as execute_module
 
     recorded: list[dict] = []
-    real = graph_module.approval_options
+    real = execute_module.approval_options
 
     def spy(tool_name: str, memo: str = "", **kwargs):
         recorded.append({"tool": tool_name, "memo": memo, **kwargs})
         return real(tool_name, memo, **kwargs)
 
-    monkeypatch.setattr(graph_module, "approval_options", spy)
+    monkeypatch.setattr(execute_module, "approval_options", spy)
     project_id = await create_project(env, workspace)
     provider_id = await create_provider(env)
     task_id = await create_task(env, project_id, ["跑一条 PowerShell 命令"])

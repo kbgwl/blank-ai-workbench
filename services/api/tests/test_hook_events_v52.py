@@ -286,7 +286,7 @@ def _gate_session(hooks: _Hooks, *, mode: str = permissions.MODE_DEFAULT):
 
 
 def _patch_interrupt(monkeypatch) -> dict:
-    from blank_api.services.agent import graph as graph_module
+    from blank_api.services.agent.nodes import execute as execute_module
 
     seen: dict = {}
 
@@ -294,7 +294,7 @@ def _patch_interrupt(monkeypatch) -> dict:
         seen["payload"] = payload
         raise _GateInterrupted
 
-    monkeypatch.setattr(graph_module, "interrupt", _stop)
+    monkeypatch.setattr(execute_module, "interrupt", _stop)
     return seen
 
 

@@ -15,6 +15,7 @@ import pytest
 
 from blank_api.services.agent import graph
 from blank_api.services.agent.graph import _PlannedCall
+from blank_api.services.agent.nodes import execute as execute_module
 
 
 def _call(name: str, path: str) -> _PlannedCall:
@@ -38,13 +39,13 @@ def _patched_dispatch(monkeypatch):
         active -= 1
         return {"tool": item.name, "status": "ok"}
 
-    monkeypatch.setattr(graph, "_dispatch", fake_dispatch)
+    monkeypatch.setattr(execute_module, "_dispatch", fake_dispatch)
     return lambda: peak
 
 
 @pytest.mark.asyncio
 async def test_different_file_writes_run_concurrently_in_bypass(monkeypatch):
-    monkeypatch.setattr(graph, "feature_enabled", lambda name: True)
+    monkeypatch.setattr(execute_module, "feature_enabled", lambda name: True)
     peak = _patched_dispatch(monkeypatch)
     session = SimpleNamespace(permission_mode="bypass", effects=0)
 
@@ -60,7 +61,7 @@ async def test_different_file_writes_run_concurrently_in_bypass(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_same_file_writes_stay_sequential(monkeypatch):
-    monkeypatch.setattr(graph, "feature_enabled", lambda name: True)
+    monkeypatch.setattr(execute_module, "feature_enabled", lambda name: True)
     peak = _patched_dispatch(monkeypatch)
     session = SimpleNamespace(permission_mode="bypass", effects=0)
 
@@ -75,7 +76,7 @@ async def test_same_file_writes_stay_sequential(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_non_bypass_mode_writes_stay_sequential(monkeypatch):
-    monkeypatch.setattr(graph, "feature_enabled", lambda name: True)
+    monkeypatch.setattr(execute_module, "feature_enabled", lambda name: True)
     peak = _patched_dispatch(monkeypatch)
     session = SimpleNamespace(permission_mode="default", effects=0)
 

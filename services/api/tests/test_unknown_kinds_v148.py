@@ -33,6 +33,7 @@ from blank_api.services.agent.graph import (
     _with_delivery_notes,
     execute_action_node,
 )
+from blank_api.services.agent.nodes import execute as execute_module
 from blank_api.services.agent.unknowns import facts, questions_for
 from blank_api.services.tools.ask import (
     ask_tools,
@@ -330,7 +331,7 @@ async def test_a_dismissed_question_does_not_stall_the_run(seeded, tmp_path, mon
     counter = Counter()
     session = _session(tmp_path, [_write_tool(counter), *ask_tools()])
     # None 与真实超时/关卡片同形：原来这里会让 answers 变成 {}，然后整轮停在这一步。
-    monkeypatch.setattr(graph, "interrupt", lambda payload: None)
+    monkeypatch.setattr(execute_module, "interrupt", lambda payload: None)
 
     result = await execute_action_node(_state([_ask_call()]), session)
 
@@ -347,7 +348,7 @@ async def test_a_dismissed_question_does_not_stall_the_run(seeded, tmp_path, mon
     assert answered[0].payload["defaulted"][0]["value"] == "星河科技"
 
     # 下一步照常执行：卡住的那个问题不再挡路。
-    monkeypatch.setattr(graph, "interrupt", lambda payload: pytest.fail("不该再问"))
+    monkeypatch.setattr(execute_module, "interrupt", lambda payload: pytest.fail("不该再问"))
     await execute_action_node(_state([_write_call("星河科技 首页")]), session)
     assert len(counter.calls) == 1
 
@@ -361,7 +362,7 @@ async def test_a_dismissed_question_without_a_default_still_blocks_the_value(
     """
     counter = Counter()
     session = _session(tmp_path, [_write_tool(counter), *ask_tools()])
-    monkeypatch.setattr(graph, "interrupt", lambda payload: None)
+    monkeypatch.setattr(execute_module, "interrupt", lambda payload: None)
 
     ask = {
         "id": f"call_{uuid.uuid4().hex[:8]}",
@@ -419,7 +420,7 @@ async def test_one_answered_question_is_enough_for_the_card_to_count_as_answered
     """
     counter = Counter()
     session = _session(tmp_path, [_write_tool(counter), *ask_tools()])
-    monkeypatch.setattr(graph, "interrupt", lambda payload: None)
+    monkeypatch.setattr(execute_module, "interrupt", lambda payload: None)
 
     ask = {
         "id": f"call_{uuid.uuid4().hex[:8]}",
