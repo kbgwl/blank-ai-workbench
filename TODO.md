@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-09a：文档产物登记与可见性** — **READY_FOR_QA**
+  - 范围：`doc_write` 落 `FileChange`（覆盖前备份）；结果面板从
+    `task.closure`/`delivery.recorded` 的 `changed_paths` 兜底；文件树在任务
+    完成/改动后刷新；无 diff 产物提供「打开文件预览」；产物栏纳入办公文档/图片。
+  - 验证：后端相关 14 文件 **153 passed**；前端 **497 passed**；tsc/ESLint 通过；
+    全量未跑（可用内存 2.3GB）。
+  - 未做：未回填历史 `file_changes`；未重启后端。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-09a-claude.md`
 - [ ] **ARCH-02z：graph.py 最终收薄** — **READY_FOR_QA**
   - 范围：新增 `services/agent/builder.py`（154 行），承接路由、
     `edge`、`build_agent_graph` 与 `MAX_REVIEW_ROUNDS`；Stop 钩子与

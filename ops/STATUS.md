@@ -1,8 +1,8 @@
 # 项目状态
 
 - 更新：2026-11-29
-- 当前任务：**ARCH-02z（graph.py 最终收薄）**
-- 状态：**READY_FOR_QA（全量已通过）**
+- 当前任务：**ARCH-09a（文档产物登记与可见性）**
+- 状态：**READY_FOR_QA（定向已通过；后端待重启）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、

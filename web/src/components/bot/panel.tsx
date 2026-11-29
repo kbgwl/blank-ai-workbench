@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import Image from "next/image";
 import { readString, writeString } from "@/lib/safe-storage";
+import { API_V1 } from "@/lib/http";
 import type { AcceptanceItem, ChangeItem, TestInfo, UsageInfo } from "../tasks/api";
 import { diffStats } from "../tasks/format";
 import { errorMessage, fetchFile, fetchFileRaw, fetchTree, type FileContent, type TreeEntry } from "../projects/api";
@@ -70,6 +71,8 @@ export type TaskPanelProps = {
   projectId: string;
   acceptance?: AcceptanceItem[];
   test?: TestInfo | null;
+  taskId?: string;
+  onRollbackSuccess?: () => void;
   onClose: () => void;
 };
 
@@ -105,6 +108,12 @@ export function TaskPanel(props: TaskPanelProps) {
   /** 面板宽度：窄的时候顶部标签只留图标与名称，避免把中文挤成竖排。 */
   const [panelWidth, setPanelWidth] = useState(PANEL_WIDTH_DEFAULT);
   const [treeEntries, setTreeEntries] = useState<TreeEntry[]>([]);
+  const [treeNav, setTreeNav] = useState<{ projectId: string; path: string }>({ projectId: "", path: "" });
+  const treePath = treeNav.projectId === (props.projectId ?? "") ? treeNav.path : "";
+  const [restorableSnapId, setRestorableSnapId] = useState<string | null>(null);
+  const [rollbackConfirm, setRollbackConfirm] = useState(false);
+  const [rollbackBusy, setRollbackBusy] = useState(false);
+  const [rollbackMsg, setRollbackMsg] = useState("");
   const [fileContents, setFileContents] = useState<Record<string, FileContent>>({});
   const [fileImages, setFileImages] = useState<Record<string, string>>({});
   const [fileLoadingPath, setFileLoadingPath] = useState<string | null>(null);
@@ -146,10 +155,14 @@ export function TaskPanel(props: TaskPanelProps) {
     };
   }, []);
 
+  // 任务完成或本轮改动落地后重拉文件树：否则在运行中打开「文件」标签，
+  // 新生成的文档要等用户手动切换标签才会出现。
+  const treeRevision = `${props.status}:${props.running}:${props.changes.length}:${props.workspaceChanges?.length ?? 0}`;
+
   useEffect(() => {
     if (activeView !== "files" || !props.projectId) return;
     let cancelled = false;
-    void fetchTree(props.projectId, "", 4)
+    void fetchTree(props.projectId, treePath, 4)
       .then((response) => {
         if (!cancelled) setTreeEntries(response.entries);
       })
@@ -159,7 +172,52 @@ export function TaskPanel(props: TaskPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [activeView, props.projectId]);
+  }, [activeView, props.projectId, treePath, treeRevision]);
+
+  useEffect(() => {
+    if (activeView !== "changes" || !props.taskId || props.running) return;
+    let cancelled = false;
+    void fetch(`${API_V1}/tasks/${encodeURIComponent(props.taskId)}/snapshots`)
+      .then((res) => (res.ok ? (res.json() as Promise<Array<{ id: string; restorable?: boolean }>>) : []))
+      .then((items) => {
+        if (cancelled) return;
+        const found = items.find((item) => item.restorable);
+        setRestorableSnapId(found?.id ?? null);
+        setRollbackConfirm(false);
+      })
+      .catch(() => {
+        if (!cancelled) setRestorableSnapId(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, props.taskId, props.running]);
+
+  const handleRestoreSnapshot = async () => {
+    if (!props.taskId || !restorableSnapId || rollbackBusy) return;
+    setRollbackBusy(true);
+    setRollbackMsg("");
+    try {
+      const res = await fetch(
+        `${API_V1}/tasks/${encodeURIComponent(props.taskId)}/snapshots/${encodeURIComponent(restorableSnapId)}/restore`,
+        { method: "POST" },
+      );
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        setRollbackMsg(body.message || "回滚失败");
+      } else {
+        const report = (await res.json()) as { files?: string[] };
+        setRollbackMsg(`已回滚 ${report.files?.length ?? 0} 个文件`);
+        setRollbackConfirm(false);
+        setRestorableSnapId(null);
+        props.onRollbackSuccess?.();
+      }
+    } catch {
+      setRollbackMsg("回滚请求失败");
+    } finally {
+      setRollbackBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (activeView !== "preview" || !props.projectId) return;
@@ -308,7 +366,15 @@ export function TaskPanel(props: TaskPanelProps) {
 
   const stepChanges = changesFromSteps(props.steps);
   const files = uniqueChanges([...props.changes, ...(props.workspaceChanges ?? []), ...stepChanges]);
-  const artifacts = files.filter((change) => change.changeType === "created" || change.diff.startsWith("diff --git"));
+  // 办公文档/图片没有文本 diff：按交付事件补出来的条目也必须进产物栏，
+  // 否则用户能在「改动」里看到路径，却在「产物」里找不到可点开的文件。
+  const DELIVERABLE_SUFFIX = /\.(docx|xlsx|pptx|pdf|png|jpe?g|gif|webp)$/i;
+  const artifacts = files.filter(
+    (change) =>
+      change.changeType === "created" ||
+      change.diff.startsWith("diff --git") ||
+      DELIVERABLE_SUFFIX.test(change.path),
+  );
   const artifactGroups = groupArtifacts(artifacts, artifactQuery);
   const status = statusOf(props.status, props.running);
   const viewCounts: Record<ResultView, number> = {
@@ -463,8 +529,54 @@ export function TaskPanel(props: TaskPanelProps) {
 
       <div className={activeView === "file" ? "min-h-0 flex-1 overflow-hidden" : "min-h-0 flex-1 overflow-hidden px-3 pb-3 pt-2"}>
         {activeView === "changes" && (
-          <div className="min-h-0 flex-1 overflow-hidden">
-            <CodeChangeView changes={files} scopeLabel="本会话" treeMode={false} />
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {(restorableSnapId || rollbackMsg) && !props.running && (
+              <div className="mb-2 flex shrink-0 items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-2.5 py-1.5 text-[11px]">
+                <span className="text-muted">
+                  {rollbackMsg || "已为此轮改动保存本机快照"}
+                </span>
+                {restorableSnapId && (
+                  <div className="flex items-center gap-1.5">
+                    {rollbackConfirm ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={rollbackBusy}
+                          onClick={() => void handleRestoreSnapshot()}
+                          className="rounded border border-danger/40 bg-danger/10 px-2 py-0.5 text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
+                        >
+                          {rollbackBusy ? "回滚中…" : "确认回滚"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={rollbackBusy}
+                          onClick={() => setRollbackConfirm(false)}
+                          className="rounded border border-line px-2 py-0.5 text-muted hover:text-text"
+                        >
+                          取消
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setRollbackConfirm(true)}
+                        className="rounded border border-line bg-surface px-2 py-0.5 text-text transition-colors hover:border-line-strong"
+                      >
+                        ↩ 一键回滚
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="min-h-0 flex-1 overflow-hidden">
+              <CodeChangeView
+                changes={files}
+                scopeLabel="本会话"
+                treeMode={false}
+                onOpenFile={(path) => openFileTab(path)}
+              />
+            </div>
           </div>
         )}
 
@@ -573,25 +685,46 @@ export function TaskPanel(props: TaskPanelProps) {
             <div className="w-[210px] shrink-0 overflow-y-auto border-r border-line/70 bg-transparent p-1.5">
               {!props.projectId ? (
                 <p className="px-2 py-3 text-[11px] leading-relaxed text-faint">当前没有选择项目，无法浏览工作区文件。</p>
-              ) : treeEntries.length === 0 ? (
-                <p className="px-2 py-3 text-[11px] leading-relaxed text-faint">工作区里还没有可显示的文件。</p>
               ) : (
-                treeEntries.map((entry) => (
-                  <button
-                    key={entry.path}
-                    type="button"
-                    disabled={entry.is_dir}
-                    onClick={() => openFileTab(entry.path, entry.name)}
-                    className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left transition-colors ${
-                      entry.is_dir ? "text-muted" : "text-text hover:bg-surface-hover"
-                    }`}
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} className="size-3.5 shrink-0" aria-hidden>
-                      {entry.is_dir ? <path d="M3 7h7l2 2h9v9H3z" /> : <path d="M6 3h8l4 4v14H6zM14 3v4h4" />}
-                    </svg>
-                    <span className="min-w-0 flex-1 truncate font-mono text-[11px]" title={entry.path}>{entry.name}</span>
-                  </button>
-                ))
+                <>
+                  {treePath && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const parent = treePath.includes("/") ? treePath.slice(0, treePath.lastIndexOf("/")) : "";
+                        setTreeNav({ projectId: props.projectId ?? "", path: parent });
+                      }}
+                      className="flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                    >
+                      <span className="font-mono text-[11px]">..（返回上级）</span>
+                    </button>
+                  )}
+                  {treeEntries.length === 0 ? (
+                    <p className="px-2 py-3 text-[11px] leading-relaxed text-faint">工作区里还没有可显示的文件。</p>
+                  ) : (
+                    treeEntries.map((entry) => (
+                      <button
+                        key={entry.path}
+                        type="button"
+                        onClick={() => {
+                          if (entry.is_dir) {
+                            setTreeNav({ projectId: props.projectId ?? "", path: entry.path });
+                          } else {
+                            openFileTab(entry.path, entry.name);
+                          }
+                        }}
+                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left transition-colors hover:bg-surface-hover ${
+                          entry.is_dir ? "text-muted hover:text-text" : "text-text"
+                        }`}
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} className="size-3.5 shrink-0" aria-hidden>
+                          {entry.is_dir ? <path d="M3 7h7l2 2h9v9H3z" /> : <path d="M6 3h8l4 4v14H6zM14 3v4h4" />}
+                        </svg>
+                        <span className="min-w-0 flex-1 truncate font-mono text-[11px]" title={entry.path}>{entry.name}</span>
+                      </button>
+                    ))
+                  )}
+                </>
               )}
             </div>
             <div className="grid min-w-0 flex-1 place-items-center px-4 text-center">

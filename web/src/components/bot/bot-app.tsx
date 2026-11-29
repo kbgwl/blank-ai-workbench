@@ -67,7 +67,7 @@ import {
   type DraftAttachment,
 } from "./uploads";
 
-const PROVIDER_KEY = "blank.bot.provider";
+const PROVIDER_KEY = "blank.model";
 const SCENARIO_KEY = "blank.bot.scenario";
 const MEMORY_KEY = "blank.bot.memory";
 const PERMISSION_KEY = "blank.bot.permission";
@@ -178,31 +178,40 @@ export function BotApp() {
   >(null);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [threadChanges, setThreadChanges] = useState<ChangeItem[]>([]);
+  const evidenceCacheRef = useRef<Record<string, ChangeItem[]>>({});
   const threadTurnKey = conv?.turns.map((turn) => turn.id).join("|") ?? "";
 
   useEffect(() => {
     let cancelled = false;
     const ids = threadTurnKey ? threadTurnKey.split("|") : [];
     if (ids.length === 0) return;
-    void Promise.all(
-      ids.map(async (taskId) => {
-        try {
-          const item = await fetchEvidence(taskId);
-          return item.changes;
-        } catch {
-          return [];
-        }
-      }),
-    ).then((groups) => {
-      if (cancelled) return;
+    const latestId = ids[ids.length - 1];
+    const toFetch = ids.filter((id) => id === latestId || !(id in evidenceCacheRef.current));
+    const applyMerged = () => {
       const merged = new Map<string, ChangeItem>();
-      for (const group of groups) {
-        for (const change of group) {
+      for (const id of ids) {
+        for (const change of evidenceCacheRef.current[id] ?? []) {
           const existing = merged.get(change.path);
           if (!existing || (!existing.diff && change.diff)) merged.set(change.path, change);
         }
       }
       setThreadChanges([...merged.values()]);
+    };
+    if (toFetch.length === 0) {
+      applyMerged();
+      return;
+    }
+    void Promise.all(
+      toFetch.map(async (taskId) => {
+        try {
+          const item = await fetchEvidence(taskId);
+          evidenceCacheRef.current[taskId] = item.changes;
+        } catch {
+          evidenceCacheRef.current[taskId] = evidenceCacheRef.current[taskId] ?? [];
+        }
+      }),
+    ).then(() => {
+      if (!cancelled) applyMerged();
     });
     return () => {
       cancelled = true;
@@ -1272,12 +1281,31 @@ export function BotApp() {
 
   const lastTurn = currentTurnView[currentTurnView.length - 1] ?? null;
   const activeEvidence = running ? evidence : null;
+  // 交付事件已带「本轮改了哪些文件」（快照核对后的硬事实）。老任务或 shell
+  // 生成的文件可能没有 FileChange 行；面板不能因此说"没有任何产物"。
+  const deliveredChanges = useMemo<ChangeItem[]>(() => {
+    const seen = new Set<string>();
+    const rows: ChangeItem[] = [];
+    for (const event of evidence?.timeline ?? []) {
+      if (event.type !== "task.closure" && event.type !== "delivery.recorded") continue;
+      const paths = event.payload.changed_paths;
+      if (!Array.isArray(paths)) continue;
+      for (const value of paths) {
+        const path = typeof value === "string" ? value.trim() : "";
+        if (!path || seen.has(path)) continue;
+        seen.add(path);
+        rows.push({ path, diff: "", changeType: "" });
+      }
+    }
+    return rows;
+  }, [evidence]);
   // 普通对话没有产物时不占右侧：只有真的改过文件、跑出测试/验收，
   // 或这条会话有工作区改动，面板才有可看的东西。会话本身仍在时间线里。
   const panelHasContent = Boolean(
     (lastTurn?.files?.length ?? 0) > 0 ||
     (evidence?.changes?.length ?? 0) > 0 ||
     (activeEvidence?.changes?.length ?? 0) > 0 ||
+    deliveredChanges.length > 0 ||
     threadChanges.length > 0 ||
     evidence?.test ||
     activeEvidence?.test ||
@@ -1433,6 +1461,11 @@ export function BotApp() {
               <FirstScreen
                 workspaceLabel={activeWorkspace?.label ?? ""}
                 workspaceReady={workspaceReady}
+                onPickDirectory={() => setDirectoryPickerOpen(true)}
+                onPickExample={(prompt) => {
+                  setDraft(prompt);
+                  setFocusToken((value) => value + 1);
+                }}
               />
             )}
 
@@ -1485,8 +1518,13 @@ export function BotApp() {
                       ? suggestSkill(turn.goal, skillItems, { used: turnSkills(turn.id) })
                       : null
                   }
+                  isLatest={turn.id === currentTurnView[currentTurnView.length - 1]?.id}
                   onUseSkill={(display) => {
                     setDraft(`用「${display}」技能的做法处理这件事：`);
+                    setFocusToken((value) => value + 1);
+                  }}
+                  onNextStep={(prompt) => {
+                    setDraft(prompt);
                     setFocusToken((value) => value + 1);
                   }}
                 />
@@ -1589,12 +1627,13 @@ export function BotApp() {
           status={lastTurn.status}
           running={lastTurn.running}
           steps={lastTurn.steps}
-          changes={activeEvidence?.changes ?? evidence?.changes ?? []}
+          changes={[...(activeEvidence?.changes ?? evidence?.changes ?? []), ...deliveredChanges]}
           workspaceChanges={threadChanges}
           projectId={projectId}
           usage={activeEvidence?.usage ?? evidence?.usage ?? null}
           acceptance={activeEvidence?.acceptance ?? evidence?.acceptance ?? []}
           test={activeEvidence?.test ?? evidence?.test ?? null}
+          taskId={lastTurn.id}
           onClose={() => setPanelOpenSaved(false)}
         />
       )}

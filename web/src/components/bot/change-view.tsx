@@ -35,10 +35,12 @@ export function CodeChangeView({
   changes,
   scopeLabel,
   treeMode = false,
+  onOpenFile,
 }: {
   changes: ChangeItem[];
   scopeLabel: string;
   treeMode?: boolean;
+  onOpenFile?: (path: string) => void;
 }) {
   const files = useMemo(
     () =>
@@ -216,7 +218,20 @@ export function CodeChangeView({
         </div>
         <div className="w-max min-w-full font-mono text-[11px] leading-[1.65]">
           {active.lines.length === 0 || !active.diff ? (
-            <p className="px-2.5 py-3 text-[11px] text-faint">这一轮只记录了文件路径，没有留下 diff。</p>
+            <div className="flex flex-wrap items-center gap-3 px-2.5 py-3">
+              <p className="text-[11px] text-faint">
+                这一轮只记录了文件路径，没有留下 diff（二进制文档没有文本 diff）。
+              </p>
+              {onOpenFile && (
+                <button
+                  type="button"
+                  onClick={() => onOpenFile(active.path)}
+                  className="rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-text transition-colors hover:border-brand/50 hover:text-brand"
+                >
+                  打开文件预览
+                </button>
+              )}
+            </div>
           ) : (
             active.lines.map((line, index) => {
               const tokens = line.text ? tokenize(line.text, langOf(active.path))[0] ?? [] : [];

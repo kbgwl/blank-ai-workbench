@@ -1,0 +1,50 @@
+# T-LAUNCH-ARCH-09a 开发交接单
+
+## 任务与范围
+
+- 已实现：修复「文档生成后产物/改动/文件面板找不到、也无法在线预览」。
+  - `doc_write` 成功后登记 `FileChange`（新建/覆盖；覆盖前备份），回执带
+    `change_type` / `change_id` / `backup_path` / `reversible`。
+  - 结果面板从 `task.closure` / `delivery.recorded` 的 `changed_paths` 兜底
+    合成缺失条目：老任务、shell 生成的产物也能出现在「改动/产物」里。
+  - 「文件」标签在任务状态或本轮改动变化后重新拉取工作区树。
+  - 无文本 diff 的产物（docx/xlsx/pptx 等）在「改动」里提供「打开文件预览」；
+    产物栏按扩展名纳入办公文档/图片。
+- 明确未实现：未回填历史任务的 `file_changes` 表；未重启后端加载本修复。
+
+## 修改内容
+
+- `services/api/src/blank_api/services/tools/office.py`：`_sync_doc_write` 备份 +
+  返回变更元数据；新增 `_record_change`；`_doc_write` 落库并回传身份字段。
+- `services/api/tests/test_office_tools_v1.py`：新增假 session 工厂用例，覆盖
+  新建 `created`、覆盖 `modified` + 备份文件存在。
+- `web/src/components/bot/panel.tsx`：文件树刷新依赖任务状态/改动数量；产物
+  过滤纳入办公文档/图片；把 `openFileTab` 传给改动视图。
+- `web/src/components/bot/change-view.tsx`：无 diff 时显示「打开文件预览」。
+- `web/src/components/bot/bot-app.tsx`：从交付事件合成 `deliveredChanges`，
+  纳入面板内容判定与 `changes` 入参。
+
+## 验证结果
+
+| 命令 | 结果 | 摘要 |
+|---|---|---|
+| `pytest` office/evidence/delivery/snapshot 相关 14 文件 | **153 passed** | 31.98s |
+| `pnpm -C web test` | **497 passed / 0 failed** | 4.29s |
+| `pnpm -C web exec tsc --noEmit` | **通过** | 无输出 |
+| `pnpm -C web exec eslint panel/change-view/bot-app` | **通过** | 无输出 |
+| 全量后端 | **未跑** | 当前可用内存 2.3GB，避免再次被系统中止 |
+
+## 风险与需要审查的点
+
+- 兜底条目没有备份与 diff，`changeType` 为空（界面显示「修改」）；真实
+  `FileChange` 存在时按路径去重并优先保留有 diff 的记录。
+- `doc_write` 落库失败不把写入判失败：回执带 `change_record_error`，文件已落盘
+  这一事实不被否定。
+- 本修复需重启后端才生效（当前 uvicorn 启动时未带 `--reload`）。
+
+## 建议人工验收
+
+1. 重启后端，重新生成一份 docx/xlsx：结果面板应自动出现，产物/改动均有条目，
+   点开可看到文本预览。
+2. 打开历史 `doc-writing` 任务：应交由交付事件兜底显示两个文件。
+3. 覆盖同名文档：改动条目为「修改」，备份路径存在。
