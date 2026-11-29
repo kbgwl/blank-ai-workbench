@@ -18,8 +18,9 @@ import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
-from blank_api.services.agent import graph
+from blank_api.services.agent import graph  # noqa: F401  (保持旧路径可用性)
 from blank_api.services.agent.graph import approval_ttl_seconds, run_validation_node
+from blank_api.services.agent.nodes import validation as validation_module
 from blank_api.services.permissions import ASK, PermissionPolicy
 
 TASK_ID = "task-validation-approval"
@@ -109,7 +110,7 @@ def _run(monkeypatch, answer, session: _Session | None = None):
     session = session or _Session()
     captured: list[dict] = []
     monkeypatch.setattr(
-        graph,
+        validation_module,
         "interrupt",
         lambda payload: (captured.append(dict(payload)), answer)[1],
     )

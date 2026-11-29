@@ -4,6 +4,15 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02u：验证节点与审批辅助外移** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/nodes/validation.py`（426 行）、
+    `services/agent/approval.py`（53 行）、`services/agent/transitions.py`（24 行）；
+    graph.py 4,208 → **3,997 行**，保留同名导入；补交漏追踪的 `speculation.py`。
+  - 验证：导入检查通过；审批/校验 **95 + 7 passed**；节点相关 12 文件 **358 passed**；
+    全量（排除 3 项 browser 环境红）**5176 passed / 24 skipped / 3 deselected**（16:30）。
+  - 未做：create_plan/execute_action/review_result/summarize_result 节点与
+    graph_builder 仍在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02u-claude.md`
 - [ ] **ARCH-02t：AgentSession 外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/session.py`，整体移出 `AgentSession`、
     `EMPTY_RESPONSE_NUDGE`、`_never_cancelled`；graph.py 保留同名导入。

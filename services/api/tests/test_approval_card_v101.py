@@ -487,7 +487,7 @@ def test_every_card_site_in_source_passes_tool_scope() -> None:
     assert sites, "源码里找不到任何发卡点：这条对账已经变成空断言"
     missing = [f"{name}:{line}" for name, line, ok in sites if not ok]
     assert not missing, f"这些发卡点漏传 tool_scope（会 TypeError 或长出按下去不留账的钮）：{missing}"
-    assert {name for name, _, _ in sites} == {"graph.py", "gateway.py"}, sites
+    assert {name for name, _, _ in sites} == {"graph.py", "gateway.py", "validation.py"}, sites
 
 
 async def test_graph_card_site_passes_tool_scope_at_runtime(env, workspace: Path, monkeypatch):  # noqa: F811
