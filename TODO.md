@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **ARCH-02z：graph.py 最终收薄** — **READY_FOR_QA**
+  - 范围：新增 `services/agent/builder.py`（154 行），承接路由、
+    `edge`、`build_agent_graph` 与 `MAX_REVIEW_ROUNDS`；Stop 钩子与
+    `summarize_result_node` 并入 `nodes/summarize.py`（651 行）；
+    graph.py 764 → **514 行**（约 370 行为兼容导入），旧路径全部保留。
+  - 验证：导入检查通过；路由/Stop/收尾相关 13 文件 **171 passed**；全量见交接单。
+  - 未做：`assumption_ledger`、`_with_delivery_notes` 留在 graph.py。
+  - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02z-claude.md`
 - [ ] **ARCH-02y：执行节点整体外移** — **READY_FOR_QA**
   - 范围：新增 `services/agent/nodes/execute.py`（2,401 行），移出执行节点及其
     审批/提问门、钩子、并发执行、事实门、重放、回执与常量；graph.py 3,322 →

@@ -26,6 +26,7 @@ from blank_api.services.agent.intent import (
     as_report,
     normalize_answer,
 )
+from blank_api.services.agent.nodes.execute import _collect_hook_context
 from blank_api.services.agent.notifications import (
     _subagent_settle_note,
     _with_subagent_note,
@@ -38,7 +39,9 @@ from blank_api.services.agent.parsing import (
 )
 from blank_api.services.agent.session import AgentSession
 from blank_api.services.agent.state import AgentState
+from blank_api.services.agent.transitions import emit_transition
 from blank_api.services.agent.usage import merge_usage
+from blank_api.services.hooks import STOP_HOOK_BLOCK_CAP, stop_hook_block_cap
 from blank_api.services.models.base import ModelError
 
 
@@ -554,3 +557,95 @@ async def _summarize_result_body(state: AgentState, session: AgentSession) -> Ag
         "acceptance_results": results,
         "usage": usage,
     }
+
+STOP_HOOK_DEFAULT_CAP = STOP_HOOK_BLOCK_CAP
+
+
+def _stop_hook_cap() -> int:
+    """连续阻断上限：与上游默认值同源，见 hooks.stop_hook_block_cap。"""
+    return stop_hook_block_cap()
+
+
+def _running_background_tasks(session: AgentSession) -> list[dict]:
+    """Stop 钩子能看见"还有谁在跑"，否则它没法判断该不该拦这一轮。"""
+    runner = getattr(session.context, "subagent_runner", None)
+    agents = runner.list_agents() if runner is not None else []
+    return [
+        {
+            "id": str(item.get("agent_id") or ""),
+            "description": str(item.get("goal") or "")[:200],
+            "status": str(item.get("status") or ""),
+        }
+        for item in agents
+        if str(item.get("status") or "") == "running"
+    ]
+
+
+async def _stop_hook_gate(
+    state: AgentState, session: AgentSession, node: str
+) -> AgentState | None:
+    """交付前问一次 Stop 钩子：它说"先别收"，就带着理由回执行节点继续。
+
+    只认明确阻断：跑坏、超时、不表态都放行（钩子是可选扩展）。连续阻断超过 cap
+    （默认 8）时告警并放行——一个永远说"不"的钩子不许把任务拖成死循环。
+    返回非空状态表示"这一轮被拦下"，调用方直接把它交给路由。
+    """
+    last = _last_assistant_text(state.get("messages") or ())
+    results = await session.hooks.run(
+        "stop",
+        "",
+        {
+            # 钩子作者按上游约定用它防"自己拦自己"：第二次起要为 true。
+            "stop_hook_active": int(state.get("stop_blocks") or 0) > 0,
+            "last_assistant_message": last[:4000],
+            "background_tasks": _running_background_tasks(session),
+            "session_crons": [],
+        },
+        # Stop 在上游属于工具上下文事件，钩子输入里带这一轮的档位。
+        effort=session.turn_effort,
+    )
+    if not results:
+        return None
+    await session.recorder.add(
+        "hook.completed", node, {"event": "stop", "results": [item.as_dict() for item in results]}
+    )
+    blocked = [item for item in results if item.denied]
+    if not blocked:
+        await _collect_hook_context(session, node, "stop", "", results)
+        return None
+    reasons = [item.reason or "钩子要求先别结束这一轮" for item in blocked]
+    count = int(state.get("stop_blocks") or 0) + 1
+    cap = _stop_hook_cap()
+    if count > cap:
+        await session.recorder.add(
+            "hook.stop_capped",
+            node,
+            {"blocks": count - 1, "cap": cap, "reason": "；".join(reasons)[:500]},
+        )
+        return None
+    # 理由进下一模型调用的上下文；不写回消息历史，避免同一条在检查点里越积越多。
+    session.hook_context.extend(
+        {"event": "stop", "tool": "", "text": f"本轮暂不能结束：{reason}"} for reason in reasons
+    )
+    await session.recorder.add(
+        "hook.turn_blocked",
+        node,
+        {"blocks": count, "cap": cap, "reason": "；".join(reasons)[:500]},
+    )
+    return {"stop_blocked": True, "stop_blocks": count}
+
+
+async def summarize_result_node(state: AgentState, session: AgentSession) -> AgentState:
+    node = "summarize_result"
+    # 在 Stop 钩子之前：钩子把这次收尾拦下来之后，节点会再进一次（stop_blocked 为真），
+    # 那时路由给出的解释是"被拦下了"，而这一次的解释是"为什么该收尾了"，两条都要留。
+    await emit_transition(session, node)
+    blocked = await _stop_hook_gate(state, session, node)
+    if blocked is not None:
+        return blocked
+    result = await _summarize_result_body(state, session)
+    # 显式落 False：state 是合并语义，上一轮被拦下的 True 不清掉会让路由永远回执行。
+    # 计数也归零：这一轮钩子已经放行，下一次再被拦属于新的一串（stop_hook_active 随之复位）。
+    result["stop_blocked"] = False
+    result["stop_blocks"] = 0
+    return result

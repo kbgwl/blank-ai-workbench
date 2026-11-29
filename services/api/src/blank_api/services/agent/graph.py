@@ -195,6 +195,16 @@ from blank_api.services.agent.nodes.execute import (
     execute_action_node,
     think_overrun_note,
 )
+from blank_api.services.agent.builder import (
+    MAX_REVIEW_ROUNDS,
+    build_agent_graph,
+    edge,
+    route_after_act,
+    route_after_plan,
+    route_after_review,
+    route_after_summarize,
+    route_after_validation,
+)
 from blank_api.services.agent.nodes.plan import create_plan_node
 from blank_api.services.agent.nodes.validation import (
     _ask_run_tests_approval,
@@ -204,6 +214,8 @@ from blank_api.services.agent.nodes.validation import (
 from blank_api.services.agent.transitions import _decision, emit_transition
 from blank_api.services.agent.nodes.review import review_result_node
 from blank_api.services.agent.nodes.summarize import (
+    _stop_hook_gate,
+    summarize_result_node,
     NO_ACTION_FACT,
     _enforce_no_false_claim,
     _list_only_summary,
@@ -378,7 +390,6 @@ from blank_api.services.tools.skills import (
 )
 # 审查最多跑几轮。审查不通过会回到执行，而执行不一定有新东西可改；没有这个上限，
 # 一次"审查没给出结论"就能把 审查→执行 的回路跑到预算耗尽。
-MAX_REVIEW_ROUNDS = 2
 # 单步思考超过这个量就算"想太久"：实测正常步是 7-1200 token，动手前那几步是
 # 2863-16851。取 2000 是为了卡在两者之间——高过正常步，又低于最小的一次长考。
 # 同一轮最多催几次。催多了它会开始为"少想"而少想，比想多了更糟。
@@ -501,264 +512,3 @@ def _with_delivery_notes(
 
 
 # 只推测这三类：没有副作用、结果与参数一一对应、重复执行也不会改变世界。
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-STOP_HOOK_DEFAULT_CAP = STOP_HOOK_BLOCK_CAP
-
-
-def _stop_hook_cap() -> int:
-    """连续阻断上限：与上游默认值同源，见 hooks.stop_hook_block_cap。"""
-    return stop_hook_block_cap()
-
-
-def _running_background_tasks(session: AgentSession) -> list[dict]:
-    """Stop 钩子能看见"还有谁在跑"，否则它没法判断该不该拦这一轮。"""
-    runner = getattr(session.context, "subagent_runner", None)
-    agents = runner.list_agents() if runner is not None else []
-    return [
-        {
-            "id": str(item.get("agent_id") or ""),
-            "description": str(item.get("goal") or "")[:200],
-            "status": str(item.get("status") or ""),
-        }
-        for item in agents
-        if str(item.get("status") or "") == "running"
-    ]
-
-
-async def _stop_hook_gate(
-    state: AgentState, session: AgentSession, node: str
-) -> AgentState | None:
-    """交付前问一次 Stop 钩子：它说"先别收"，就带着理由回执行节点继续。
-
-    只认明确阻断：跑坏、超时、不表态都放行（钩子是可选扩展）。连续阻断超过 cap
-    （默认 8）时告警并放行——一个永远说"不"的钩子不许把任务拖成死循环。
-    返回非空状态表示"这一轮被拦下"，调用方直接把它交给路由。
-    """
-    last = _last_assistant_text(state.get("messages") or ())
-    results = await session.hooks.run(
-        "stop",
-        "",
-        {
-            # 钩子作者按上游约定用它防"自己拦自己"：第二次起要为 true。
-            "stop_hook_active": int(state.get("stop_blocks") or 0) > 0,
-            "last_assistant_message": last[:4000],
-            "background_tasks": _running_background_tasks(session),
-            "session_crons": [],
-        },
-        # Stop 在上游属于工具上下文事件，钩子输入里带这一轮的档位。
-        effort=session.turn_effort,
-    )
-    if not results:
-        return None
-    await session.recorder.add(
-        "hook.completed", node, {"event": "stop", "results": [item.as_dict() for item in results]}
-    )
-    blocked = [item for item in results if item.denied]
-    if not blocked:
-        await _collect_hook_context(session, node, "stop", "", results)
-        return None
-    reasons = [item.reason or "钩子要求先别结束这一轮" for item in blocked]
-    count = int(state.get("stop_blocks") or 0) + 1
-    cap = _stop_hook_cap()
-    if count > cap:
-        await session.recorder.add(
-            "hook.stop_capped",
-            node,
-            {"blocks": count - 1, "cap": cap, "reason": "；".join(reasons)[:500]},
-        )
-        return None
-    # 理由进下一模型调用的上下文；不写回消息历史，避免同一条在检查点里越积越多。
-    session.hook_context.extend(
-        {"event": "stop", "tool": "", "text": f"本轮暂不能结束：{reason}"} for reason in reasons
-    )
-    await session.recorder.add(
-        "hook.turn_blocked",
-        node,
-        {"blocks": count, "cap": cap, "reason": "；".join(reasons)[:500]},
-    )
-    return {"stop_blocked": True, "stop_blocks": count}
-
-
-async def summarize_result_node(state: AgentState, session: AgentSession) -> AgentState:
-    node = "summarize_result"
-    # 在 Stop 钩子之前：钩子把这次收尾拦下来之后，节点会再进一次（stop_blocked 为真），
-    # 那时路由给出的解释是"被拦下了"，而这一次的解释是"为什么该收尾了"，两条都要留。
-    await emit_transition(session, node)
-    blocked = await _stop_hook_gate(state, session, node)
-    if blocked is not None:
-        return blocked
-    result = await _summarize_result_body(state, session)
-    # 显式落 False：state 是合并语义，上一轮被拦下的 True 不清掉会让路由永远回执行。
-    # 计数也归零：这一轮钩子已经放行，下一次再被拦属于新的一串（stop_hook_active 随之复位）。
-    result["stop_blocked"] = False
-    result["stop_blocks"] = 0
-    return result
-
-
-def route_after_plan(state: AgentState, session: AgentSession) -> str:
-    if state.get("direct_answer"):
-        return "summarize_result"
-    return "execute_action"
-
-
-def route_after_act(state: AgentState, session: AgentSession) -> str:
-    if state.get("status") in ("cancelled", "paused") or state.get("error"):
-        return "finish"
-    # 只要清单：拿到第一次 list_files/glob 回执就够了，不必再让模型多跑一轮
-    # “看看还缺什么”。收尾会用工具回执直接拼列表。
-    if getattr(session, "list_only", False):
-        for item in state.get("tool_results") or ():
-            if not isinstance(item, dict) or not item.get("ok"):
-                continue
-            if str(item.get("tool") or "") in ("list_files", "glob"):
-                return "summarize_result"
-    # 环境缺口还没补：回执行节点真去装/找，而不是把「需要你装」当成交付。
-    # 排在 pending 之前：两种都是"还有活没干"，原因写进事件里更清楚。
-    if state.get("gap_continue"):
-        return "execute_action"
-    # 计划没执行完且还没动过工作区：回执行节点催它动手，不把计划当交付。
-    if state.get("act_continue"):
-        return "execute_action"
-    if state.get("pending"):
-        return "execute_action"
-    return "run_validation"
-
-
-def route_after_validation(state: AgentState, session: AgentSession) -> str:
-    validation = state.get("validation") or {}
-    # 只读调研没有交付物可审，也不该被拉去"审查+修复"——那会白跑一次模型调用，
-    # 而且审查员看到没改文件，很可能要求它去改，正好违背用户"只是问问"的意思。
-    if state.get("readonly") or session.readonly:
-        return "summarize_result"
-    # 预算耗尽后一般不能再修复，否则会在 validation ↔ execute 之间空转到递归上限。
-    # 但「前端改了、没跑 browser_check」是交付缺陷，且修法通常只差一条命令/一个
-    # 点击动作；保留**一次**预算外修复，避免 1.5M 预算刚好花完就把能交付的页面判死。
-    # 只对 ui_check 失败生效，且 ui_repair_rounds 只允许 1 次；第二次仍按预算收尾。
-    if state.get("budget_exhausted"):
-        ui_failed = (
-            str(validation.get("command") or "") == "ui_check"
-            and str(validation.get("status") or "") == "failed"
-        )
-        if ui_failed and int(state.get("ui_repair_rounds") or 0) <= 1:
-            return "execute_action"
-        return "review_result"
-    # 只读任务（问答、排查、看代码）没有交付物可审，直接总结；
-    # 硬拉模型去"审查"只会拿到一段散文，被判成不可解析，然后白白修复三轮。
-    if validation.get("status") == "skipped":
-        return "summarize_result"
-    # 「error」也是真失败的测试（run_tests 工具返回 error 而不是 failed）。
-    # 以前漏了它：模型改坏了代码，验证报 error，路由直接去审查 -> 整轮判失败，
-    # 用户只能自己再发一句「修一下」。这正是 v165 要消灭的「要一直催」。
-    if validation.get("status") in ("failed", "timeout", "error") and int(
-        state.get("repair_rounds") or 0
-    ) <= MAX_REPAIR_ROUNDS:
-        manifest = state.get("plan_manifest") or {}
-        if manifest.get("exhausted") or manifest.get("no_new_evidence"):
-            return "review_result"
-        return "execute_action"
-    return "review_result"
-
-
-def route_after_review(state: AgentState, session: AgentSession) -> str:
-    review = state.get("review") or {}
-    if state.get("budget_exhausted"):
-        return "summarize_result"
-    # 审查本身也有次数上限。审查不通过会回到执行，执行不一定会产生新东西——
-    # 只靠 repair_rounds 兜底时，一次"没结论的审查"就能把回路跑到预算耗尽。
-    if int(state.get("review_rounds") or 0) >= MAX_REVIEW_ROUNDS:
-        return "summarize_result"
-    # 与验证回路共用同一份修复预算，避免两处各算 3 轮。
-    if not review.get("approved") and int(state.get("repair_rounds") or 0) <= MAX_REPAIR_ROUNDS:
-        return "execute_action"
-    return "summarize_result"
-
-
-def route_after_summarize(state: AgentState, session: AgentSession) -> str:
-    # 交付前钩子拦了一次：回执行节点，让模型带着理由继续干（上游 Stop 阻断语义）。
-    if state.get("stop_blocked"):
-        return "execute_action"
-    return "finish"
-
-
-def edge(from_node: str, route, session: AgentSession) -> Callable[[AgentState], str]:
-    """包一层路由：算出目标之后，顺手记一句"为什么跳"。
-
-    语义上与原路由函数逐字等价（返回值就是它算的那个字符串），多出来的只有记账。
-    记账放在这里、落事件放在目标节点的入口，是刻意的两段：
-    路由函数是同步的，而写事件要等数据库；审批恢复时路由不会重跑，挂在节点入口
-    才既不会漏记，也不会重复记。
-    """
-
-    def wrapped(state: AgentState) -> str:
-        to = route(state)
-        session.pending_transition = transition_mod.explain(
-            from_node,
-            to,
-            state,
-            readonly=bool(state.get("readonly") or session.readonly),
-            max_repair=MAX_REPAIR_ROUNDS,
-            max_review=MAX_REVIEW_ROUNDS,
-        )
-        return to
-
-    return wrapped
-
-
-def build_agent_graph(session: AgentSession, checkpointer: BaseCheckpointSaver | None = None):
-    builder = StateGraph(AgentState)
-    builder.add_node("create_plan", partial(create_plan_node, session=session))
-    builder.add_node("execute_action", partial(execute_action_node, session=session))
-    builder.add_node("run_validation", partial(run_validation_node, session=session))
-    builder.add_node("review_result", partial(review_result_node, session=session))
-    builder.add_node("summarize_result", partial(summarize_result_node, session=session))
-    builder.add_edge(START, "create_plan")
-    builder.add_conditional_edges(
-        "create_plan",
-        edge("create_plan", lambda state: route_after_plan(state, session), session),
-        {"execute_action": "execute_action", "summarize_result": "summarize_result"},
-    )
-    builder.add_conditional_edges(
-        "execute_action",
-        edge("execute_action", lambda state: route_after_act(state, session), session),
-        {
-            "execute_action": "execute_action",
-            "run_validation": "run_validation",
-            "summarize_result": "summarize_result",
-            "finish": END,
-        },
-    )
-    builder.add_conditional_edges(
-        "run_validation",
-        edge("run_validation", lambda state: route_after_validation(state, session), session),
-        {
-            "execute_action": "execute_action",
-            "review_result": "review_result",
-            "summarize_result": "summarize_result",
-        },
-    )
-    builder.add_conditional_edges(
-        "review_result",
-        edge("review_result", lambda state: route_after_review(state, session), session),
-        {"execute_action": "execute_action", "summarize_result": "summarize_result"},
-    )
-    builder.add_conditional_edges(
-        "summarize_result",
-        edge("summarize_result", lambda state: route_after_summarize(state, session), session),
-        {"execute_action": "execute_action", "finish": END},
-    )
-    return builder.compile(checkpointer=checkpointer)
