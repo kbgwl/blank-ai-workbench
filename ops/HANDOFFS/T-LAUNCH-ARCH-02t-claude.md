@@ -30,7 +30,7 @@
 | `test_agent_v04 + continuation + stream_output + rate_limit + budget + commands + parity + guardian` | **161 passed** | 会话主路径 |
 | 全量（首轮） | **4 failed** | retry-after 的 asyncio patch 与唤醒文案仍指向 graph |
 | 修正后复跑 | **14 passed** | retry-after + 文案漂移 |
-| 全量（修正后） | 待复跑 | — |
+| 全量（修正后） | **5176 passed / 24 skipped / 3 deselected** | 28:16，`logs/pytest-arch02t2-2026-11-29.log` |
 
 ## 风险与需要审查的点
 
@@ -40,7 +40,7 @@
 - **测试 patch/文案目标**：`test_retry_after_v39` 的 asyncio 注入改到
   `agent.session`；`test_realmodel_device_v120` 的唤醒文案检查改到
   `session.py`。其余全量失败需以此类推排查。
-- **全量待复跑**：修正后需再次全量。
+- **全量已通过**：修正后 5176 passed。
 
 ## 建议人工验收
 

@@ -2,7 +2,7 @@
 
 - 更新：2026-11-27
 - 当前任务：**ARCH-02t（AgentSession 外移）**
-- 状态：**READY_FOR_QA（02s 全量通过；02t 待全量）**
+- 状态：**READY_FOR_QA（全量已通过）**
 - 清单文档：docs/MASTER-LAUNCH-PLAN.md
 - 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
@@ -20,6 +20,9 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-29 ARCH-02t 修正后全量（Claude）**：全量（排除 3 项 browser
+    环境红）**5176 passed / 24 skipped / 3 deselected**（28:16，
+    `logs/pytest-arch02t2-2026-11-29.log`）。
   - **2026-11-29 ARCH-02t AgentSession 外移（Claude）**：新增
     `services/agent/session.py`，整体移出 `AgentSession`；graph.py 约
     9,457 → **4,208 行**。会话主路径 **161 passed**。交接单

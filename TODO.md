@@ -8,7 +8,8 @@
   - 范围：新增 `services/agent/session.py`，整体移出 `AgentSession`、
     `EMPTY_RESPONSE_NUDGE`、`_never_cancelled`；graph.py 保留同名导入。
     graph.py 约 9,457 → **4,208 行**。
-  - 验证：导入检查通过；会话主路径 **161 passed**。
+  - 验证：导入检查通过；会话主路径 **161 + 14 passed**；全量（排除 3 项
+    browser 环境红）**5176 passed / 24 skipped / 3 deselected**。
   - 未做：各节点、graph_builder/gates/recovery 仍在 graph.py。
   - 交接单：`ops/HANDOFFS/T-LAUNCH-ARCH-02t-claude.md`
 - [ ] **ARCH-02s：插话与守护审阅外移** — **READY_FOR_QA**
