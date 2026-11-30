@@ -2,12 +2,13 @@
 
 - 更新：2026-11-30
 - 当前任务：**T-V6-06（产物预览 Phase D：HTML/ZIP/旧格式/门禁）**
-- 状态：**READY_FOR_QA（HTML/ZIP 与安全降级已通过；真实 Office 渲染已验收）**
+- 状态：**READY_FOR_QA（全量测试完成；等你打开验收）**
 - 清单文档：docs/NEXT-DEV-v6-CLAUDE-UPGRADE.md
-- 说明：T-V6-03/04/05 的 PPT/DOCX/XLSX 页面预览与模板已交付；T-V6-06 新增
-  HTML 安全资源包（CSS/图片内联、脚本/外链剥离、CSP）、ZIP 目录清单、旧 Office
-  后台升级、ODS 明确需要 LibreOffice，以及 CI Windows 预览能力门禁。
-  后端全量仍未跑（可用内存有限）。
+- 说明：T-V6-03/04/05/06 已交付 PPT/DOCX/XLSX 页面预览、PPT 模板、HTML
+  安全资源包、ZIP 目录、旧 Office/ODS 降级与 CI 预览门禁。最终全量 A+B
+  **5237 passed / 24 skipped / 3 failed**；3 项均为 `test_browser_check_v427`
+  已知提权临时目录环境红，非本轮回归。前端 **504 passed**、tsc/lint/build 通过；
+  CLI 6、桌面端 104。基线记录见 `docs/validation/release-baseline-v6-2026-11-30.md`。
 - 架构进度：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
   闸门打回结算、交付事实来源、验证门禁、收尾交付与系统通知移出 graph.py；
@@ -26,6 +27,12 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-30 v6 最终全量（Claude）**：A 段 **2664 passed / 3 failed**、
+    B 段 **2573 passed / 24 skipped**，合计 **5237 passed / 24 skipped /
+    3 failed**；3 项均为 `test_browser_check_v427` 已知提权临时目录环境红。
+    前端 **504 passed**、tsc/lint/build 通过，CLI **6**、桌面端 **104**，
+    版本一致；浏览器 PPTX 14 页 / DOCX 8 页 / XLSX 3 页 / HTML 均通过。
+    基线见 `docs/validation/release-baseline-v6-2026-11-30.md`。
   - **2026-11-30 T-V6-06（Claude）**：产物预览 Phase D。HTML 安全资源包
     （CSS/图片 data URI、脚本/外链剥离、CSP）、ZIP 目录清单、旧 Office 升级、
     ODS 明确降级、CI Windows 预览门禁；浏览器 HTML 文件标签页 iframe/本地样式/
