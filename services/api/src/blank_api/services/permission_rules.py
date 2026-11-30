@@ -100,7 +100,7 @@ LOCAL_TOOL_NAMES: frozenset[str] = frozenset(
         # browser_check：只读页面（工作区内文件 / 本机回环），但它会起一个浏览器进程，
         # 所以在 settings 里要能被显式 allow/deny —— 名字表漏了它，用户就写不出规则。
         "browser_check",
-        "apply_patch", "cron_create", "cron_delete", "cron_list", "edit_file",
+        "apply_patch", "cron_create", "cron_delete", "cron_list", "doc_read", "doc_write", "edit_file",
         "enter_plan_mode", "enter_worktree", "exit_plan_mode", "exit_worktree",
         "restore_worktree",
         "git", "glob", "list_agents", "list_files", "list_mcp_resources", "lsp",
