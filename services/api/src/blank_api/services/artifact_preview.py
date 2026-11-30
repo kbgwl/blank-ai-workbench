@@ -94,10 +94,17 @@ class PreviewWarning:
     message: str
 
 
-_CONVERTED_LIMITS = PreviewWarning(
-    "converted_render_limits",
-    "由 PowerPoint COM 转换为 PDF，页面视觉基本一致；动画、音视频、宏、外部链接与交互不会保留。",
-)
+def _converted_limits(renderer: str) -> PreviewWarning:
+    label = {
+        "powerpoint_com": "PowerPoint",
+        "word_com": "Word",
+        "excel_com": "Excel",
+    }.get(renderer, "Office")
+    return PreviewWarning(
+        "converted_render_limits",
+        f"由 {label} COM 转换为 PDF；分页、字体与嵌入对象可能与原应用有细微差异，"
+        "宏、外链与交互不会保留。",
+    )
 
 
 @dataclass(frozen=True)
@@ -537,19 +544,20 @@ def load_cached_visual_preview(project_id: str, preview_id: str) -> PreviewResul
         return None
     if not pages:
         return None
+    renderer = str(meta.get("renderer") or RENDERER_POWERPOINT)
     return PreviewResult(
         file_name=str(meta.get("file_name") or "document.pdf"),
         mime=_mime(str(meta.get("file_name") or "document.pdf")),
         size=int(meta.get("size") or 0),
         sha256=str(meta.get("sha256") or ""),
         mode=MODE_CONVERTED_RENDER,
-        renderer=str(meta.get("renderer") or RENDERER_POWERPOINT),
+        renderer=renderer,
         renderer_version=str(meta.get("renderer_version") or RENDERER_VERSION),
         fidelity=FIDELITY_HIGH,
         original_download_url=str(meta.get("original_download_url") or ""),
         document_url=preview_document_url(project_id, preview_id),
         pages=pages,
-        warnings=(_CONVERTED_LIMITS,),
+        warnings=(_converted_limits(renderer),),
     )
 
 

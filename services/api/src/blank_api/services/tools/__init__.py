@@ -19,6 +19,7 @@ from blank_api.services.tools.lsp import lsp_tools
 from blank_api.services.tools.mcp_resources import mcp_resource_tools
 from blank_api.services.tools.monitor import monitor_tools
 from blank_api.services.tools.notebook import notebook_tools
+from blank_api.services.tools.office import office_tools
 from blank_api.services.tools.patch import patch_tools
 from blank_api.services.tools.plan import plan_tools
 from blank_api.services.tools.repl import repl_tools
@@ -49,6 +50,7 @@ def build_default_tools() -> list[ToolDefinition]:
         *patch_tools(),
         *editing_tools(),
         *notebook_tools(),
+        *office_tools(),
         *shell_tools(),
         *monitor_tools(),
         *repl_tools(),
