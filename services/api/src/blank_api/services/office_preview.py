@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
 MAX_CHARS = 20_000
@@ -143,6 +144,180 @@ def _pptx(path: Path) -> tuple[list[str], str]:
                     parts.append(f"{indent}- {text}")
     summary = f"PPT 演示文稿 · {len(presentation.slides)} 页 · 预览前 {count} 页"
     return parts, summary
+
+
+def _pt(value) -> float | None:
+    try:
+        return float(value.pt)
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def _run_html(run) -> str:
+    """把一个 run 还原成行内 HTML：字体、字号、粗斜体、下划线、颜色。"""
+    text = html.escape(str(run.text or "").replace("\t", " " * 4)).replace("\n", "<br/>")
+    if not text:
+        return ""
+    styles: list[str] = []
+    size = _pt(run.font.size)
+    if size:
+        styles.append(f"font-size:{size:g}pt")
+    name = ""
+    try:
+        rpr = run._element.rPr
+        if rpr is not None and rpr.rFonts is not None:
+            from docx.oxml.ns import qn
+
+            name = str(rpr.rFonts.get(qn("w:eastAsia")) or "")
+    except Exception:  # noqa: BLE001 - 个别 run 的字体节点坏了就退回默认字体
+        name = ""
+    name = name or str(run.font.name or "")
+    if name:
+        styles.append(f"font-family:'{html.escape(name, quote=True)}'")
+    if run.bold:
+        styles.append("font-weight:700")
+    if run.italic:
+        styles.append("font-style:italic")
+    if run.underline:
+        styles.append("text-decoration:underline")
+    try:
+        color = run.font.color.rgb
+        if color is not None:
+            styles.append(f"color:#{color}")
+    except Exception:  # noqa: BLE001 - theme 颜色取不到就按正文颜色
+        pass
+    return f'<span style="{";".join(styles)}">{text}</span>' if styles else text
+
+
+def _paragraph_html(paragraph) -> str:
+    """段落级样式：对齐、首行缩进、左右缩进、段前后距、行距。"""
+    styles: list[str] = ["margin:0"]
+    align = {0: "left", 1: "center", 2: "right", 3: "justify", 4: "justify"}.get(
+        paragraph.alignment, ""
+    )
+    if align and align != "left":
+        styles.append(f"text-align:{align}")
+    fmt = paragraph.paragraph_format
+    first = _pt(fmt.first_line_indent)
+    if first:
+        styles.append(f"text-indent:{first:g}pt")
+    left = _pt(fmt.left_indent)
+    if left:
+        styles.append(f"margin-left:{left:g}pt")
+    before = _pt(fmt.space_before)
+    if before:
+        styles.append(f"margin-top:{before:g}pt")
+    after = _pt(fmt.space_after)
+    if after:
+        styles.append(f"margin-bottom:{after:g}pt")
+    spacing = fmt.line_spacing
+    if isinstance(spacing, (int, float)):
+        styles.append(f"line-height:{float(spacing):g}")
+    else:
+        line_pt = _pt(spacing)
+        if line_pt:
+            styles.append(f"line-height:{line_pt:g}pt")
+    inner = "".join(_run_html(run) for run in paragraph.runs)
+    if not inner:
+        if not str(paragraph.text or "").strip():
+            # Word 里的空段落是排版的一部分（标题前的留白），别丢掉。
+            return f'<p style="{";".join(styles)}">&nbsp;</p>'
+        inner = html.escape(str(paragraph.text))
+    return f'<p style="{";".join(styles)}">{inner}</p>'
+
+
+def _cell_html(cell) -> str:
+    parts: list[str] = []
+    for paragraph in cell.paragraphs:
+        parts.append(_paragraph_html(paragraph))
+    body = "".join(parts) or "&nbsp;"
+    span = 1
+    try:
+        span = int(cell._tc.grid_span or 1)
+    except Exception:  # noqa: BLE001
+        span = 1
+    colspan = f' colspan="{span}"' if span > 1 else ""
+    return f"<td{colspan}>{body}</td>"
+
+
+def _table_html(table) -> str:
+    rows: list[str] = []
+    for row in table.rows:
+        cells: list[str] = []
+        seen: set[int] = set()
+        for cell in row.cells:
+            marker = id(cell._tc)
+            if marker in seen:
+                continue
+            seen.add(marker)
+            cells.append(_cell_html(cell))
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+    align = {1: "margin-left:auto;margin-right:auto"}.get(table.alignment, "width:100%")
+    return f'<table style="border-collapse:collapse;{align}">' + "".join(rows) + "</table>"
+
+
+def extract_docx_html(path: Path | str) -> str:
+    """把 docx 还原成接近 Word 的 HTML（字号、字体、对齐、缩进、表格）。
+
+    只给预览用：不执行脚本、不加载外部资源；图片暂不内嵌，避免一次预览把
+    整个 base64 图片库塞进响应。
+    """
+    from docx import Document
+    from docx.oxml.table import CT_Tbl
+    from docx.oxml.text.paragraph import CT_P
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    document = Document(str(path))
+    section = document.sections[0] if document.sections else None
+    page_w = _pt(section.page_width) if section else None
+    page_h = _pt(section.page_height) if section else None
+    margin = {
+        "top": _pt(section.top_margin) if section else None,
+        "right": _pt(section.right_margin) if section else None,
+        "bottom": _pt(section.bottom_margin) if section else None,
+        "left": _pt(section.left_margin) if section else None,
+    }
+    width = page_w or 595.3
+    height = page_h or 841.9
+    margins = {key: (value if value is not None else 72) for key, value in margin.items()}
+    content_w = max(100.0, width - margins["left"] - margins["right"])
+    content_h = max(100.0, height - margins["top"] - margins["bottom"])
+    base_size = 10.5
+    base_font = "SimSun"
+    try:
+        normal = document.styles["Normal"]
+        base_size = _pt(normal.font.size) or base_size
+        base_font = str(normal.font.name or base_font)
+    except Exception:  # noqa: BLE001
+        pass
+
+    body: list[str] = []
+    for child in document.element.body.iterchildren():
+        if isinstance(child, CT_P):
+            body.append(_paragraph_html(Paragraph(child, document)))
+        elif isinstance(child, CT_Tbl):
+            body.append(_table_html(Table(child, document)))
+    page_css = (
+        f"width:{content_w:g}pt;min-height:{content_h:g}pt;"
+        f"padding:{margins['top']:g}pt {margins['right']:g}pt "
+        f"{margins['bottom']:g}pt {margins['left']:g}pt;"
+    )
+    return (
+        "<!doctype html><html><head><meta charset=\"utf-8\"><style>"
+        "html,body{margin:0;background:#eef0f3;}"
+        ".docx-page{box-sizing:border-box;background:#fff;color:#111;"
+        f"font-family:'{html.escape(base_font, quote=True)}';font-size:{base_size:g}pt;"
+        "line-height:1.5;margin:12px auto;box-shadow:0 1px 6px rgba(0,0,0,.14);"
+        f"{page_css}"
+        "}"
+        ".docx-page p{white-space:pre-wrap;word-break:break-word;}"
+        ".docx-page table{width:100%;margin:4pt 0;}"
+        ".docx-page td{border:0.75pt solid #444;padding:3pt 4pt;vertical-align:top;}"
+        "</style></head><body><div class=\"docx-page\">"
+        + "".join(body)
+        + "</div></body></html>"
+    )
 
 
 _EXTRACTORS = {".docx": _docx, ".xlsx": _xlsx, ".pptx": _pptx}

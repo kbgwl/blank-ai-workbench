@@ -37,6 +37,8 @@ export type FileContent = {
   message: string;
   /** 后端抽取型预览：office = docx/xlsx/pptx 的文本层（markdown）。 */
   preview?: string;
+  /** docx 的版式预览 HTML（字号、对齐、表格按原文档还原）。 */
+  html?: string;
 };
 
 export { ApiError, errorMessage, errorCode };

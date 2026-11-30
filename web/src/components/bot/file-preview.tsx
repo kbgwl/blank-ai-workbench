@@ -19,6 +19,24 @@ type FilePreviewProps = {
  * CSS/JS/图片也不会加载（srcDoc 没有文档基地址），需要完整页面时走多文件应用预览。
  */
 export function FilePreview({ path, content, files, onFileClick }: FilePreviewProps) {
+  // docx 版式预览：后端按原文档的字号/字体/对齐/表格生成 HTML。
+  // iframe 仍然是最严格的 sandbox：不执行脚本、不加载外部资源。
+  if (content.html) {
+    return (
+      <div className="flex h-full flex-col bg-transparent">
+        <div className="shrink-0 border-b border-line bg-surface-2 px-3 py-2 text-[11px] leading-relaxed text-faint">
+          {content.message || "按原文档版式预览。"}
+        </div>
+        <iframe
+          title={`预览 ${path}`}
+          sandbox=""
+          referrerPolicy="no-referrer"
+          srcDoc={content.html}
+          className="min-h-0 flex-1 border-0 bg-white"
+        />
+      </div>
+    );
+  }
   if (content.binary) {
     return (
       <div className="grid h-full place-items-center bg-transparent px-4 text-center">

@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 
-from blank_api.services.office_preview import extract_office, is_office
+from blank_api.services.office_preview import extract_docx_html, extract_office, is_office
 
 
 def test_docx_preview_keeps_headings_paragraphs_and_tables(tmp_path):
@@ -32,6 +32,36 @@ def test_docx_preview_keeps_headings_paragraphs_and_tables(tmp_path):
     assert "| LR10D | 3 |" in result["text"]
     assert "Word 文档" in result["summary"]
     assert result["truncated"] is False
+
+
+def test_docx_html_keeps_font_size_alignment_and_tables(tmp_path):
+    """预览不能只剩文字：字号、居中、表格都要按文档还原。"""
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Pt
+
+    document = Document()
+    title = document.add_paragraph()
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = title.add_run("调研报告")
+    run.font.size = Pt(28)
+    run.bold = True
+    document.add_paragraph("正文段落。")
+    table = document.add_table(rows=2, cols=2)
+    table.cell(0, 0).text = "阶段"
+    table.cell(0, 1).text = "周期"
+    table.cell(1, 0).text = "研发"
+    table.cell(1, 1).text = "第一周"
+    path = tmp_path / "styled.docx"
+    document.save(path)
+
+    rendered = extract_docx_html(path)
+
+    assert "font-size:28pt" in rendered
+    assert "font-weight:700" in rendered
+    assert "text-align:center" in rendered
+    assert "<table" in rendered
+    assert "<td>研发</td>" in rendered or "研发" in rendered
 
 
 def test_xlsx_preview_lists_sheets_and_cells(tmp_path):

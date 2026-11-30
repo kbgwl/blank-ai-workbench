@@ -60,7 +60,7 @@ async def get_file(db: DbSession, project_id: str, path: str = Query(min_length=
             except Exception:  # noqa: BLE001 - 预览超时/坏文件都退回归档回执
                 preview = {"text": "", "truncated": False, "summary": ""}
             if preview["text"]:
-                return {
+                payload = {
                     **data,
                     "binary": False,
                     "truncated": preview["truncated"],
@@ -68,6 +68,23 @@ async def get_file(db: DbSession, project_id: str, path: str = Query(min_length=
                     "preview": "office",
                     "message": f"{preview['summary']}；文本预览，样式与图表已简化",
                 }
+                # Word 预览尽量还原字号/字体/对齐/表格；失败则保留文本预览。
+                if str(path).lower().endswith(".docx"):
+                    try:
+                        from blank_api.services.office_preview import extract_docx_html
+
+                        rendered = await asyncio.wait_for(
+                            asyncio.to_thread(
+                                lambda: extract_docx_html(resolve_inside(root, path))
+                            ),
+                            timeout=10,
+                        )
+                        if rendered:
+                            payload["html"] = rendered
+                            payload["message"] = f"{preview['summary']}；按原文档版式预览"
+                    except Exception:  # noqa: BLE001 - 版式渲染失败不挡住文本预览
+                        pass
+                return payload
     return data
 
 
