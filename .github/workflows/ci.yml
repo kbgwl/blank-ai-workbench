@@ -145,6 +145,28 @@ jobs:
           fi
           exit "$code"
 
+  preview-renderers:
+    # v6 Phase D：Windows runner 上探测 Office COM 能力，并验证“没有渲染器时
+    # 必须安全降级”。GitHub 托管 runner 通常不装 Office；这一格的价值是确保
+    # 能力接口如实报不可用、结构化/下载回退可重复，而不是假装页面渲染成功。
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv sync
+        working-directory: services/api
+      - name: 渲染器能力必须逐项给出可用性与原因
+        working-directory: services/api
+        run: |
+          uv run python -c "from blank_api.services.artifact_preview import renderer_capabilities; rows=[f'{c.kind}={c.available} {c.reason}' for c in renderer_capabilities()]; print('\n'.join(rows)); assert any('powerpoint_com' == r.split('=')[0] for r in rows); assert any('word_com' == r.split('=')[0] for r in rows); assert any('excel_com' == r.split('=')[0] for r in rows)"
+      - name: 预览契约与安全降级
+        working-directory: services/api
+        run: >-
+          uv run python -m pytest -q
+          tests/test_artifact_phase_d_v6.py
+          tests/test_artifact_render_v6.py
+          tests/test_artifact_preview_v6.py
+
   desktop:
     # 桌面壳的单测与打包自检。
     # 单测（node --test）只读仓库文件、不装 electron、不开窗口，任何平台都能跑；

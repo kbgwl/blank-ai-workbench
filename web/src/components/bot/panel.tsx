@@ -358,10 +358,11 @@ export function TaskPanel(props: TaskPanelProps) {
     void fetchFile(props.projectId, path)
       .then((content) => {
         setFileContents((current) => ({ ...current, [path]: content }));
-        // Office 的结构化预览先出现；页面渲染可能启动 Word/Excel/PowerPoint，
-        // 放到后台升级，不阻塞文件打开。失败就保留内容预览，不把旧内容伪装成页面。
-        const structured = content.preview_result?.mode === "structured_preview";
-        if (!/\.(pptx|ppt|docx|doc|xlsx|xls)$/i.test(path) || !structured) return;
+        // Office 的结构化/下载预览先出现；页面渲染可能启动 Word/Excel/PowerPoint，
+        // 放到后台升级，不阻塞文件打开。失败就保留原回执，不把旧内容伪装成页面。
+        const mode = content.preview_result?.mode;
+        if (!/\.(pptx|ppt|docx|doc|xlsx|xls)$/i.test(path)) return;
+        if (mode === "native_render" || mode === "converted_render") return;
         setArtifactPreviewBusy(path);
         void fetchArtifactPreview(props.projectId, path)
           .then((preview) => {

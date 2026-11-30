@@ -183,9 +183,15 @@ async def get_file(db: DbSession, project_id: str, path: str = Query(min_length=
             payload["preview"] = built.legacy_preview
         if built.html:
             payload["html"] = built.html
-            payload["message"] = f"{built.summary}；内容预览，版式未完全还原"
-        else:
+            payload["message"] = (
+                f"{built.summary}；内容预览，版式未完全还原"
+                if built.legacy_preview
+                else (built.summary or "内容预览")
+            )
+        elif built.legacy_preview:
             payload["message"] = f"{built.summary}；内容预览，版式未还原"
+        else:
+            payload["message"] = built.summary or "内容预览"
     return payload
 
 

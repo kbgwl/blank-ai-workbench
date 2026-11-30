@@ -312,6 +312,77 @@ def build_preview_result(
     if suffix in _OFFICE_RENDERERS:
         return _office_preview(target, stat, sha, download_url, suffix)
 
+    if suffix == ".zip":
+        from blank_api.services.archive_preview import build_zip_manifest
+
+        manifest, issues = build_zip_manifest(target)
+        warnings = tuple(PreviewWarning(code, message) for code, message in issues)
+        if manifest:
+            result = _make_result(
+                target=target,
+                stat=stat,
+                sha=sha,
+                download_url=download_url,
+                mode=MODE_STRUCTURED_PREVIEW,
+                renderer="zip-manifest",
+                renderer_version="",
+                fidelity=FIDELITY_LIMITED,
+                warnings=warnings,
+                content_format="markdown",
+            )
+            return BuiltPreview(result=result, content=manifest, summary="ZIP 压缩包")
+        result = _make_result(
+            target=target,
+            stat=stat,
+            sha=sha,
+            download_url=download_url,
+            mode=MODE_DOWNLOAD_ONLY,
+            renderer="",
+            renderer_version="",
+            fidelity=FIDELITY_LIMITED,
+            warnings=warnings
+            or (PreviewWarning("zip_unavailable", "压缩包无法读取；请下载原文件查看。"),),
+        )
+        return BuiltPreview(result=result)
+
+    if suffix in {".ods", ".odt", ".odp"}:
+        result = _make_result(
+            target=target,
+            stat=stat,
+            sha=sha,
+            download_url=download_url,
+            mode=MODE_DOWNLOAD_ONLY,
+            renderer="",
+            renderer_version="",
+            fidelity=FIDELITY_LIMITED,
+            warnings=(
+                PreviewWarning(
+                    "libreoffice_renderer_unavailable",
+                    "ODS/ODT/ODP 需要 LibreOffice 渲染；当前未接入，请下载原文件或用 Office 另存为 DOCX/XLSX/PPTX。",
+                ),
+            ),
+        )
+        return BuiltPreview(result=result)
+
+    if suffix in {".doc", ".xls", ".ppt"}:
+        result = _make_result(
+            target=target,
+            stat=stat,
+            sha=sha,
+            download_url=download_url,
+            mode=MODE_DOWNLOAD_ONLY,
+            renderer="",
+            renderer_version="",
+            fidelity=FIDELITY_LIMITED,
+            warnings=(
+                PreviewWarning(
+                    "legacy_office_requires_render",
+                    "旧版 Office 格式由对应 Office COM 尝试页面渲染；若不可用请下载原文件。",
+                ),
+            ),
+        )
+        return BuiltPreview(result=result)
+
     if data.get("binary"):
         result = _make_result(
             target=target,
@@ -331,14 +402,53 @@ def build_preview_result(
         )
         return BuiltPreview(result=result)
 
-    warnings: list[PreviewWarning] = []
     if suffix in _HTML_SUFFIXES:
-        warnings.append(
-            PreviewWarning(
-                "scripts_blocked",
-                "HTML 以最严格 sandbox 静态展示：脚本、表单、自动下载和相对路径资源都不会加载。",
+        from blank_api.services.html_preview import build_html_bundle
+
+        content = str(data.get("content") or "")
+        try:
+            bundle, issues = build_html_bundle(root, relative, content)
+            warnings = [PreviewWarning(code, message) for code, message in issues]
+            if data.get("truncated"):
+                warnings.append(
+                    PreviewWarning("content_truncated", "文件较大，内容预览只显示前一部分；完整内容请下载原文件。")
+                )
+            result = _make_result(
+                target=target,
+                stat=stat,
+                sha=sha,
+                download_url=download_url,
+                mode=MODE_STRUCTURED_PREVIEW,
+                renderer="sandbox-html",
+                renderer_version="",
+                fidelity=FIDELITY_LIMITED,
+                warnings=tuple(warnings),
+                content_format="html",
             )
-        )
+            return BuiltPreview(
+                result=result,
+                content=content,
+                html=bundle,
+                truncated=bool(data.get("truncated")),
+                summary="HTML 页面",
+            )
+        except Exception:  # noqa: BLE001 - 打包失败退回原始 srcDoc，不挡住阅读
+            warnings = [PreviewWarning("html_bundle_failed", "HTML 资源打包失败，退回原始源码静态预览。")]
+            result = _make_result(
+                target=target,
+                stat=stat,
+                sha=sha,
+                download_url=download_url,
+                mode=MODE_STRUCTURED_PREVIEW,
+                renderer="sandbox-html",
+                renderer_version="",
+                fidelity=FIDELITY_LIMITED,
+                warnings=tuple(warnings),
+                content_format="html",
+            )
+            return BuiltPreview(result=result, content=content, truncated=bool(data.get("truncated")))
+
+    warnings: list[PreviewWarning] = []
     if data.get("truncated"):
         warnings.append(
             PreviewWarning("content_truncated", "文件较大，内容预览只显示前一部分；完整内容请下载原文件。")
@@ -349,7 +459,7 @@ def build_preview_result(
         sha=sha,
         download_url=download_url,
         mode=MODE_STRUCTURED_PREVIEW,
-        renderer="sandbox-html" if suffix in _HTML_SUFFIXES else "text",
+        renderer="text",
         renderer_version="",
         fidelity=FIDELITY_LIMITED,
         warnings=tuple(warnings),
