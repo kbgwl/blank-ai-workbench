@@ -36,6 +36,7 @@
 | 前端全量单测 | 通过 | **504 passed** |
 | tsc / lint / build | 通过 | 桌面导出含 worker |
 | 真实 HTML API | 通过 | CSS/图片 data URI；无 script/外链；CSP；临时项目已删 |
+| 浏览器 HTML | 通过 | 文件标签页显示 iframe；本地 CSS 生效；脚本被剥离；截图 `data/phase-d-html.png` |
 | CI YAML | 通过 | PyYAML 解析成功 |
 | Office 进程 | 通过 | 无残留 |
 

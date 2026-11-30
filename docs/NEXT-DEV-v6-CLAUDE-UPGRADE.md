@@ -1488,6 +1488,8 @@ PDF/SVG/未知二进制降级、渲染器能力不假绿。真实产物复验：
 
 真机验收：临时项目里的 HTML（本地 CSS + 图片 + script + 外链图片）经 `/file`
 返回打包 HTML：CSS/图片均 data URI、无 script、无外部 URL、CSP 存在；临时项目已删除。
+浏览器文件标签页打开 HTML：iframe 正常显示，本地样式生效，脚本被剥离；
+截图 `data/phase-d-html.png`。
 
 验证：预览/Office/文件相关 **48 passed**；前端 **504 passed**、tsc/lint/build 通过；
 桌面导出含 PDF.js worker；CI YAML 语法通过。

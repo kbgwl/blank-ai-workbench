@@ -28,7 +28,8 @@
 - 最近验证：
   - **2026-11-30 T-V6-06（Claude）**：产物预览 Phase D。HTML 安全资源包
     （CSS/图片 data URI、脚本/外链剥离、CSP）、ZIP 目录清单、旧 Office 升级、
-    ODS 明确降级、CI Windows 预览门禁；预览/Office/文件 **48 passed**、
+    ODS 明确降级、CI Windows 预览门禁；浏览器 HTML 文件标签页 iframe/本地样式/
+    脚本剥离均通过（截图 `data/phase-d-html.png`）；预览/Office/文件 **48 passed**、
     前端 **504 passed**、tsc/lint/build 通过。交接单
     `ops/HANDOFFS/T-V6-06-claude.md`。
   - **2026-11-30 T-V6-05（Claude）**：产物预览 Phase C。Word/Excel COM → PDF，
