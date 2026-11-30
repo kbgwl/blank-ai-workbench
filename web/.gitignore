@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# generated PDF.js worker (copied from node_modules)
+/public/pdf.worker.min.mjs
+
 # production
 /build
 

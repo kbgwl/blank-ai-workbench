@@ -8,6 +8,7 @@ import type { AcceptanceItem, ChangeItem, TestInfo, UsageInfo } from "../tasks/a
 import {
   activeWorkspace,
   errorMessage,
+  fetchArtifactPreview,
   fetchFile,
   fetchFileRaw,
   fetchProjects,
@@ -164,6 +165,7 @@ export function TaskPanel(props: TaskPanelProps) {
   const [fileContents, setFileContents] = useState<Record<string, FileContent>>({});
   const [fileImages, setFileImages] = useState<Record<string, string>>({});
   const [fileLoadingPath, setFileLoadingPath] = useState<string | null>(null);
+  const [artifactPreviewBusy, setArtifactPreviewBusy] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<{ path: string; message: string } | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const savedWidth = useRef("");
@@ -354,7 +356,23 @@ export function TaskPanel(props: TaskPanelProps) {
       return;
     }
     void fetchFile(props.projectId, path)
-      .then((content) => setFileContents((current) => ({ ...current, [path]: content })))
+      .then((content) => {
+        setFileContents((current) => ({ ...current, [path]: content }));
+        // PPTX 的结构化预览先出现；页面渲染可能启动 PowerPoint，放到后台升级，
+        // 不阻塞文件打开。失败就保留内容预览，不把旧内容伪装成页面。
+        const structured = content.preview_result?.mode === "structured_preview";
+        if (!/\.(pptx|ppt)$/i.test(path) || !structured) return;
+        setArtifactPreviewBusy(path);
+        void fetchArtifactPreview(props.projectId, path)
+          .then((preview) => {
+            setFileContents((current) => {
+              const existing = current[path];
+              return existing ? { ...current, [path]: { ...existing, preview_result: preview } } : current;
+            });
+          })
+          .catch(() => undefined)
+          .finally(() => setArtifactPreviewBusy((current) => (current === path ? null : current)));
+      })
       .catch(() => undefined)
       .finally(() => setFileLoadingPath((current) => (current === path ? null : current)));
   };
@@ -735,6 +753,8 @@ export function TaskPanel(props: TaskPanelProps) {
                         path={activeArtifact}
                         content={fileContents[activeArtifact]}
                         files={files.map((item) => item.path)}
+                        projectId={props.projectId ?? undefined}
+                        upgrading={artifactPreviewBusy === activeArtifact}
                         onFileClick={(path) => {
                           setSelectedArtifact(path);
                           loadFile(path);

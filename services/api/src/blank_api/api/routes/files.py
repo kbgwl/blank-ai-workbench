@@ -49,6 +49,99 @@ async def get_preview_capabilities(db: DbSession, project_id: str) -> dict:
     return {"renderers": [asdict(item) for item in renderer_capabilities()]}
 
 
+@router.get("/artifact-preview")
+async def get_artifact_preview(db: DbSession, project_id: str, path: str = Query(min_length=1)) -> dict:
+    """页面级预览：PPTX 用 PowerPoint COM 转 PDF；其余返回 Phase A 契约。
+
+    渲染是长任务（PowerPoint 启动 + 导出），放在线程里并在外层再加一道超时；
+    失败一定退回结构化/下载，不会返回一个假的 converted_render。
+    """
+    root = await _workspace_root(db, project_id)
+    data = await asyncio.to_thread(read_text_file, root, path)
+    download_url = f"/api/v1/projects/{quote(project_id)}/file/raw?path={quote(path)}"
+    from blank_api.services.artifact_preview import (
+        PreviewWarning,
+        build_powerpoint_visual_preview,
+        build_preview_result,
+        with_warning,
+    )
+    from blank_api.services.artifact_render import RenderFailure, office_powerpoint_status
+
+    built = await asyncio.wait_for(
+        asyncio.to_thread(
+            build_preview_result,
+            root,
+            path,
+            data,
+            download_url=download_url,
+        ),
+        timeout=15,
+    )
+    result = built.result
+    suffix = str(path).lower().rsplit(".", 1)[-1] if "." in str(path) else ""
+    if suffix not in ("pptx", "ppt"):
+        return result.to_dict()
+
+    available, reason = office_powerpoint_status()
+    if not available:
+        return with_warning(
+            result,
+            PreviewWarning("office_render_unavailable", f"页面渲染不可用：{reason}"),
+        ).to_dict()
+    if not result.sha256:
+        return with_warning(
+            result,
+            PreviewWarning("office_render_failed", "原文件哈希缺失，无法安全缓存页面预览。"),
+        ).to_dict()
+    try:
+        visual = await asyncio.wait_for(
+            asyncio.to_thread(
+                build_powerpoint_visual_preview,
+                root,
+                path,
+                project_id,
+                sha=result.sha256,
+                download_url=download_url,
+            ),
+            timeout=150,
+        )
+        return visual.to_dict()
+    except asyncio.TimeoutError:
+        return with_warning(
+            result,
+            PreviewWarning("office_render_timeout", "页面渲染超时，已保留内容预览与原文件下载。"),
+        ).to_dict()
+    except RenderFailure as exc:
+        return with_warning(
+            result,
+            PreviewWarning("office_render_failed", f"页面渲染失败（{exc.code}）：{exc.message}"),
+        ).to_dict()
+    except Exception as exc:  # noqa: BLE001 - 渲染失败必须降级，不拖垮接口
+        return with_warning(
+            result,
+            PreviewWarning("office_render_failed", f"页面渲染失败：{exc}"),
+        ).to_dict()
+
+
+@router.get("/artifact-preview/{preview_id}/document.pdf")
+async def get_artifact_preview_document(
+    db: DbSession, project_id: str, preview_id: str
+) -> FileResponse:
+    """按 preview_id 返回已渲染 PDF；preview_id 必须是缓存摘要且属于当前项目。"""
+    await _workspace_root(db, project_id)
+    from blank_api.services.artifact_preview import preview_document_path
+
+    target = preview_document_path(project_id, preview_id)
+    if target is None:
+        raise ApiError(code="preview_not_found", message="预览不存在或已过期", status_code=404)
+    return FileResponse(
+        target,
+        media_type="application/pdf",
+        filename=f"{preview_id}.pdf",
+        content_disposition_type="inline",
+    )
+
+
 @router.get("/file")
 async def get_file(db: DbSession, project_id: str, path: str = Query(min_length=1)) -> dict:
     root = await _workspace_root(db, project_id)

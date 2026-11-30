@@ -58,15 +58,22 @@ def test_image_is_native_render_with_exact_fidelity(tmp_path):
     assert built.content == ""
 
 
-def test_pdf_and_svg_are_download_only_until_renderers_exist(tmp_path):
-    (tmp_path / "deck.pdf").write_bytes(b"%PDF-1.4\nfake\n")
+def test_pdf_is_native_pdfjs_and_svg_stays_download_only(tmp_path):
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    with open(tmp_path / "deck.pdf", "wb") as handle:
+        writer.write(handle)
     (tmp_path / "icon.svg").write_text("<svg><script>alert(1)</script></svg>", encoding="utf-8")
 
     pdf = _build(tmp_path, "deck.pdf")
     svg = _build(tmp_path, "icon.svg")
 
-    assert pdf.result.mode == MODE_DOWNLOAD_ONLY
-    assert "pdf_renderer_unavailable" in _warning_codes(pdf)
+    assert pdf.result.mode == MODE_NATIVE_RENDER
+    assert pdf.result.renderer == "pdfjs"
+    assert pdf.result.document_url.endswith("/deck.pdf")
+    assert len(pdf.result.pages) == 1
     assert svg.result.mode == MODE_DOWNLOAD_ONLY
     assert "svg_requires_sanitizing" in _warning_codes(svg)
 
@@ -146,11 +153,15 @@ def test_renderer_capabilities_do_not_pretend_missing_renderers_work():
     caps = {item.kind: item for item in renderer_capabilities()}
     assert caps["structured"].available is True
     assert caps["image"].available is True
-    # Phase A 尚未接入；这两个必须是 False，并且有可读原因。
-    assert caps["office_com"].available is False
-    assert caps["pdfjs"].available is False
-    assert caps["office_com"].reason
-    assert caps["pdfjs"].reason
+    # 环境相关：有 PowerPoint 就应报可用，没有就必须给出原因；不能两边都空。
+    if caps["office_com"].available:
+        assert caps["office_com"].version
+        assert "PowerPoint" in caps["office_com"].reason
+    else:
+        assert caps["office_com"].reason
+    # PDF.js 由前端 worker 提供；没有构建产物时必须说清。
+    if not caps["pdfjs"].available:
+        assert caps["pdfjs"].reason
 
 
 async def _bind_project(client, workspace):

@@ -13,12 +13,27 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import mimetypes
+import os
+import re
 import shutil
-from dataclasses import asdict, dataclass, field
+import time
+from dataclasses import asdict, dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
+from blank_api.config import get_settings
+from blank_api.services.artifact_render import (
+    RENDERER_POWERPOINT,
+    RENDERER_VERSION,
+    RenderFailure,
+    new_temp_pdf,
+    office_powerpoint_status,
+    pdf_page_info,
+    render_powerpoint_to_pdf,
+)
 from blank_api.services.workspace import resolve_inside
 
 MODE_NATIVE_RENDER = "native_render"
@@ -36,6 +51,11 @@ FIDELITY_EXACT = "exact"
 FIDELITY_HIGH = "high"
 FIDELITY_LIMITED = "limited"
 FIDELITIES = (FIDELITY_EXACT, FIDELITY_HIGH, FIDELITY_LIMITED)
+
+CACHE_VERSION = "v1"
+CACHE_TTL_SECONDS = 7 * 24 * 60 * 60
+CACHE_MAX_ENTRIES = 64
+_PREVIEW_ID = re.compile(r"^[0-9a-f]{40}$")
 
 # SVG 是活动内容：未清洗前不能当图片内联，也不能交给浏览器直接执行脚本。
 _IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".avif"})
@@ -71,6 +91,12 @@ class PreviewWarning:
     message: str
 
 
+_CONVERTED_LIMITS = PreviewWarning(
+    "converted_render_limits",
+    "由 PowerPoint COM 转换为 PDF，页面视觉基本一致；动画、音视频、宏、外部链接与交互不会保留。",
+)
+
+
 @dataclass(frozen=True)
 class PreviewPage:
     index: int
@@ -91,6 +117,8 @@ class PreviewResult:
     renderer_version: str
     fidelity: str
     original_download_url: str
+    # 转换渲染的 PDF 文档 URL；结构化为空。
+    document_url: str = ""
     pages: tuple[PreviewPage, ...] = field(default_factory=tuple)
     warnings: tuple[PreviewWarning, ...] = field(default_factory=tuple)
     # structured_preview 时后端已经抽出的内容格式；页面渲染模式为空。
@@ -151,6 +179,7 @@ def _make_result(
     warnings: tuple[PreviewWarning, ...] = (),
     pages: tuple[PreviewPage, ...] = (),
     content_format: str = "",
+    document_url: str = "",
 ) -> PreviewResult:
     return PreviewResult(
         file_name=target.name,
@@ -162,6 +191,7 @@ def _make_result(
         renderer_version=renderer_version,
         fidelity=fidelity,
         original_download_url=download_url,
+        document_url=document_url,
         pages=pages,
         warnings=warnings,
         content_format=content_format,
@@ -245,21 +275,34 @@ def build_preview_result(
         return BuiltPreview(result=result)
 
     if suffix == ".pdf":
+        # PDF 是原始页面：直接交给前端 PDF.js 渲染，不需要后端转换。
+        try:
+            raw_pages = pdf_page_info(target)
+            pages = tuple(
+                PreviewPage(index=index, width=width, height=height)
+                for index, width, height in raw_pages
+            )
+            warning_rows: tuple[PreviewWarning, ...] = ()
+        except Exception:  # noqa: BLE001 - 页数解析失败不挡住 PDF.js 打开
+            pages = ()
+            warning_rows = (
+                PreviewWarning(
+                    "pdf_metadata_unavailable",
+                    "PDF 页数/尺寸读取失败；仍可交给 PDF.js 打开，页面信息以渲染结果为准。",
+                ),
+            )
         result = _make_result(
             target=target,
             stat=stat,
             sha=sha,
             download_url=download_url,
-            mode=MODE_DOWNLOAD_ONLY,
-            renderer="",
-            renderer_version="",
-            fidelity=FIDELITY_LIMITED,
-            warnings=(
-                PreviewWarning(
-                    "pdf_renderer_unavailable",
-                    "PDF 页面渲染将在 Phase B 接入 PDF.js；当前可下载原文件查看。",
-                ),
-            ),
+            mode=MODE_NATIVE_RENDER,
+            renderer="pdfjs",
+            renderer_version="frontend",
+            fidelity=FIDELITY_EXACT,
+            warnings=warning_rows,
+            pages=pages,
+            document_url=download_url,
         )
         return BuiltPreview(result=result)
 
@@ -310,6 +353,218 @@ def build_preview_result(
         content_format=_text_format(suffix),
     )
     return BuiltPreview(result=result, truncated=bool(data.get("truncated")))
+
+
+def _cache_root() -> Path:
+    raw = str(get_settings().preview_cache_dir or "./data/preview-cache").strip()
+    root = Path(raw)
+    if not root.is_absolute():
+        # 相对路径以 services/api 为基准，不依赖后端进程 cwd。
+        root = Path(__file__).resolve().parents[3] / root
+    return root.resolve()
+
+
+def preview_cache_key(
+    project_id: str,
+    sha: str,
+    *,
+    renderer: str = RENDERER_POWERPOINT,
+    version: str = RENDERER_VERSION,
+    options: str = "pdf",
+) -> str:
+    raw = f"{CACHE_VERSION}:{project_id}:{sha}:{renderer}:{version}:{options}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:40]
+
+
+def preview_document_url(project_id: str, preview_id: str) -> str:
+    return (
+        f"/api/v1/projects/{quote(project_id)}/artifact-preview/"
+        f"{quote(preview_id)}/document.pdf"
+    )
+
+
+def _meta_path(preview_id: str) -> Path:
+    return _cache_root() / preview_id / "meta.json"
+
+
+def _document_path(preview_id: str) -> Path:
+    return _cache_root() / preview_id / "document.pdf"
+
+
+def _read_meta(preview_id: str) -> dict | None:
+    if not _PREVIEW_ID.fullmatch(preview_id):
+        return None
+    path = _meta_path(preview_id)
+    try:
+        meta = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(meta, dict) or meta.get("cache_version") != CACHE_VERSION:
+        return None
+    return meta
+
+
+def load_cached_visual_preview(project_id: str, preview_id: str) -> PreviewResult | None:
+    """按 preview_id 读缓存；项目不一致或文件缺失都返回 None。"""
+    meta = _read_meta(preview_id)
+    if not meta or meta.get("project_id") != project_id:
+        return None
+    if not _document_path(preview_id).exists():
+        return None
+    try:
+        pages = tuple(
+            PreviewPage(
+                index=int(row["index"]),
+                width=float(row["width"]),
+                height=float(row["height"]),
+            )
+            for row in meta.get("pages") or ()
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not pages:
+        return None
+    return PreviewResult(
+        file_name=str(meta.get("file_name") or "document.pdf"),
+        mime=_mime(str(meta.get("file_name") or "document.pdf")),
+        size=int(meta.get("size") or 0),
+        sha256=str(meta.get("sha256") or ""),
+        mode=MODE_CONVERTED_RENDER,
+        renderer=str(meta.get("renderer") or RENDERER_POWERPOINT),
+        renderer_version=str(meta.get("renderer_version") or RENDERER_VERSION),
+        fidelity=FIDELITY_HIGH,
+        original_download_url=str(meta.get("original_download_url") or ""),
+        document_url=preview_document_url(project_id, preview_id),
+        pages=pages,
+        warnings=(_CONVERTED_LIMITS,),
+    )
+
+
+def cached_powerpoint_preview(project_id: str, sha: str) -> tuple[str, PreviewResult] | None:
+    preview_id = preview_cache_key(project_id, sha)
+    result = load_cached_visual_preview(project_id, preview_id)
+    return (preview_id, result) if result is not None else None
+
+
+def preview_document_path(project_id: str, preview_id: str) -> Path | None:
+    """预览 PDF 的安全路径：preview_id 必须是十六进制摘要且属于当前项目。"""
+    meta = _read_meta(preview_id)
+    if not meta or meta.get("project_id") != project_id:
+        return None
+    target = _document_path(preview_id)
+    return target if target.exists() else None
+
+
+def _cleanup_cache(root: Path) -> None:
+    cutoff = time.time() - CACHE_TTL_SECONDS
+    # 崩溃/超时留下的临时 PDF 一小时后就该清掉，别让 _tmp 长成垃圾场。
+    tmp_dir = root / "_tmp"
+    if tmp_dir.is_dir():
+        for item in tmp_dir.iterdir():
+            try:
+                if item.is_file() and item.stat().st_mtime < time.time() - 3600:
+                    item.unlink()
+            except OSError:
+                continue
+    entries: list[tuple[float, Path]] = []
+    try:
+        children = list(root.iterdir())
+    except OSError:
+        return
+    for child in children:
+        if not child.is_dir() or child.name == "_tmp":
+            continue
+        try:
+            modified = child.stat().st_mtime
+        except OSError:
+            continue
+        if modified < cutoff:
+            shutil.rmtree(child, ignore_errors=True)
+            continue
+        entries.append((modified, child))
+    entries.sort(key=lambda item: item[0])
+    for _, child in entries[: max(0, len(entries) - CACHE_MAX_ENTRIES)]:
+        shutil.rmtree(child, ignore_errors=True)
+
+
+def _store_powerpoint_preview(
+    *,
+    project_id: str,
+    source: Path,
+    sha: str,
+    pages: tuple[tuple[int, float, float], ...],
+    pdf_path: Path,
+    download_url: str,
+) -> PreviewResult:
+    preview_id = preview_cache_key(project_id, sha)
+    target_dir = _cache_root() / preview_id
+    target_dir.mkdir(parents=True, exist_ok=True)
+    document = target_dir / "document.pdf"
+    os.replace(pdf_path, document)
+    meta = {
+        "cache_version": CACHE_VERSION,
+        "project_id": project_id,
+        "file_name": source.name,
+        "size": source.stat().st_size,
+        "sha256": sha,
+        "original_download_url": download_url,
+        "renderer": RENDERER_POWERPOINT,
+        "renderer_version": RENDERER_VERSION,
+        "pages": [
+            {"index": index, "width": width, "height": height}
+            for index, width, height in pages
+        ],
+        "created_at": time.time(),
+    }
+    tmp_meta = target_dir / "meta.json.tmp"
+    tmp_meta.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_meta, target_dir / "meta.json")
+    _cleanup_cache(_cache_root())
+    result = load_cached_visual_preview(project_id, preview_id)
+    if result is None:  # pragma: no cover - 刚写入就坏说明磁盘异常
+        raise RenderFailure("cache_write_failed", "预览缓存写入后无法读取")
+    return result
+
+
+def build_powerpoint_visual_preview(
+    root: Path | str,
+    relative: str,
+    project_id: str,
+    *,
+    sha: str,
+    download_url: str,
+) -> PreviewResult:
+    """PPTX/PPT → PowerPoint COM → PDF，并写入缓存。
+
+    调用方必须在子线程里跑；本函数内部再给 COM 子进程设超时。
+    """
+    source = resolve_inside(root, relative)
+    cached = cached_powerpoint_preview(project_id, sha)
+    if cached is not None:
+        return cached[1]
+    cache_root = _cache_root()
+    tmp = new_temp_pdf(cache_root)
+    try:
+        render_powerpoint_to_pdf(source, tmp)
+        pages = pdf_page_info(tmp)
+        return _store_powerpoint_preview(
+            project_id=project_id,
+            source=source,
+            sha=sha,
+            pages=pages,
+            pdf_path=tmp,
+            download_url=download_url,
+        )
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
+def with_warning(result: PreviewResult, warning: PreviewWarning) -> PreviewResult:
+    return replace(result, warnings=result.warnings + (warning,))
 
 
 def download_only_preview(
@@ -407,6 +662,8 @@ def _office_preview(target: Path, stat, sha: str, download_url: str, suffix: str
 def renderer_capabilities() -> tuple[RendererCapability, ...]:
     """探测当前机器可用的预览渲染器。只报告事实，不因缺失假装能渲染。"""
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    office_ok, office_reason = office_powerpoint_status()
+    worker = Path(__file__).resolve().parents[5] / "web" / "public" / "pdf.worker.min.mjs"
     return (
         RendererCapability("structured", True, "builtin", "内置文本/表格解析器可用"),
         RendererCapability("image", True, "browser", "浏览器图片渲染可用"),
@@ -416,6 +673,16 @@ def renderer_capabilities() -> tuple[RendererCapability, ...]:
             "",
             "" if soffice else "未检测到 soffice / libreoffice；Office 页面渲染不可用",
         ),
-        RendererCapability("office_com", False, "", "Phase B 接入 Windows Office COM 导出"),
-        RendererCapability("pdfjs", False, "", "Phase B 接入 PDF.js 页面渲染"),
+        RendererCapability(
+            "office_com",
+            office_ok,
+            RENDERER_VERSION if office_ok else "",
+            office_reason,
+        ),
+        RendererCapability(
+            "pdfjs",
+            worker.exists(),
+            "worker" if worker.exists() else "",
+            "" if worker.exists() else "前端 PDF.js worker 尚未生成（需运行前端构建/准备脚本）",
+        ),
     )

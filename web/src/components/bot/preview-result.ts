@@ -49,3 +49,16 @@ export function isVisualPreview(result: PreviewResult): boolean {
 export function isDownloadOnly(result: PreviewResult): boolean {
   return result.mode === "download_only";
 }
+
+/** 从转换渲染的 document_url 里取出 preview_id；不是缓存 PDF 返回空串。 */
+export function previewDocumentId(result: PreviewResult): string {
+  const match = String(result.document_url || "").match(
+    /\/artifact-preview\/([0-9a-f]{40})\/document\.pdf(?:\?.*)?$/,
+  );
+  return match?.[1] ?? "";
+}
+
+/** 原生 PDF 走 /file/raw；转换渲染走缓存 PDF。 */
+export function previewUsesCachedPdf(result: PreviewResult): boolean {
+  return previewDocumentId(result) !== "";
+}

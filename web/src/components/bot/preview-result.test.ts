@@ -7,8 +7,10 @@ import {
   isVisualPreview,
   previewFidelityLabel,
   previewHeadline,
+  previewDocumentId,
   previewModeLabel,
   previewRendererLabel,
+  previewUsesCachedPdf,
   previewWarningMessages,
 } from "./preview-result.ts";
 
@@ -23,6 +25,7 @@ function preview(overrides: Partial<PreviewResult> = {}): PreviewResult {
     renderer_version: "",
     fidelity: "limited",
     original_download_url: "/api/v1/projects/p/file/raw?path=a.docx",
+    document_url: "",
     pages: [],
     warnings: [],
     content_format: "html",
@@ -70,4 +73,16 @@ test("视觉模式与仅下载按 mode 分流", () => {
   assert.equal(isVisualPreview(preview({ mode: "converted_render" })), true);
   assert.equal(isVisualPreview(preview({ mode: "structured_preview" })), false);
   assert.equal(isDownloadOnly(preview({ mode: "download_only" })), true);
+});
+
+test("从 document_url 取 preview_id：只认缓存 PDF，原生 PDF 不走缓存", () => {
+  const converted = preview({
+    document_url: "/api/v1/projects/p/artifact-preview/" + "a".repeat(40) + "/document.pdf",
+  });
+  assert.equal(previewDocumentId(converted), "a".repeat(40));
+  assert.equal(previewUsesCachedPdf(converted), true);
+
+  const native = preview({ document_url: "/api/v1/projects/p/file/raw?path=deck.pdf" });
+  assert.equal(previewDocumentId(native), "");
+  assert.equal(previewUsesCachedPdf(native), false);
 });

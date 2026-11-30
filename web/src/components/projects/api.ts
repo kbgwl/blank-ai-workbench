@@ -54,6 +54,8 @@ export type PreviewResult = {
   renderer_version: string;
   fidelity: PreviewFidelity;
   original_download_url: string;
+  /** 转换渲染/原生 PDF 的文档 URL；结构化为空串。 */
+  document_url: string;
   pages: PreviewPage[];
   warnings: PreviewWarning[];
   content_format: string;
@@ -155,6 +157,32 @@ export function fetchFile(projectId: string, path: string): Promise<FileContent>
     // 后端抽取文档时若卡住，前端不能永远转圈：15 秒后退回一次可解释的失败。
     signal: AbortSignal.timeout(15_000),
   });
+}
+
+/** v6 Phase B：请求页面级预览（PPTX 可能触发 PowerPoint COM，耗时较长）。 */
+export function fetchArtifactPreview(projectId: string, path: string): Promise<PreviewResult> {
+  return request<PreviewResult>(
+    `${api}/projects/${projectId}/artifact-preview?path=${encodeURIComponent(path)}`,
+    { cache: "no-store", signal: AbortSignal.timeout(180_000) },
+  );
+}
+
+/** 取已渲染的预览 PDF 字节；比 `request` 多一层，因为响应不是 JSON。 */
+export async function fetchPreviewDocument(projectId: string, previewId: string): Promise<ArrayBuffer> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `${api}/projects/${projectId}/artifact-preview/${encodeURIComponent(previewId)}/document.pdf`,
+      { cache: "no-store" },
+    );
+  } catch {
+    throw new ApiError("无法连接后端服务", "network_error", 0);
+  }
+  if (!response.ok) {
+    const text = await response.text();
+    throw toApiError(response.status, text ? parseJson(text) : null);
+  }
+  return response.arrayBuffer();
 }
 
 export async function fetchFileRaw(projectId: string, path: string): Promise<Blob> {

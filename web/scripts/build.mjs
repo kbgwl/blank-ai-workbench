@@ -27,6 +27,17 @@ const nextBin = path.join(webRoot, "node_modules", "next", "dist", "bin", "next"
 const env = { ...process.env };
 delete env.NODE_OPTIONS;
 
+// PDF.js worker 是运行时从同源加载的静态资源；构建前复制到 public/，
+// 避免依赖 CDN（桌面壳离线运行）。
+const prepare = spawnSync(process.execPath, [path.join(here, "prepare-pdfjs.mjs")], {
+  cwd: webRoot,
+  env,
+  stdio: "inherit",
+});
+if (prepare.error || prepare.status !== 0) {
+  process.exit(prepare.status ?? 1);
+}
+
 const result = spawnSync(process.execPath, [nextBin, "build", ...process.argv.slice(2)], {
   cwd: webRoot,
   env,

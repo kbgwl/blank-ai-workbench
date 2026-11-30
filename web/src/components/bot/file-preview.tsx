@@ -3,11 +3,13 @@
 import type { FileContent, PreviewResult } from "../projects/api";
 import { MarkdownView } from "./markdown-view";
 import { delimiterFor, formatJson, parseDelimited, previewKind } from "./preview";
+import { PdfPreview } from "./pdf-view";
 import {
   isDownloadOnly,
   isVisualPreview,
   previewHeadline,
   previewRendererLabel,
+  previewUsesCachedPdf,
   previewWarningMessages,
 } from "./preview-result";
 
@@ -15,11 +17,15 @@ type FilePreviewProps = {
   path: string;
   content: FileContent;
   files?: readonly string[];
+  /** 页面级预览需要用项目上下文读取 PDF 字节。 */
+  projectId?: string;
   onFileClick?: (path: string) => void;
   /** 下载未修改的原文件；拿不到项目上下文时不传，按钮自动隐藏。 */
   onDownload?: () => void;
   /** 下载失败时由面板传入；空串表示没有错误。 */
   downloadError?: string;
+  /** PPTX 正在后台生成页面预览；内容预览仍然可用。 */
+  upgrading?: boolean;
 };
 
 /**
@@ -33,9 +39,20 @@ type FilePreviewProps = {
  * 父页面存储。这是刻意的——产物是模型写的，预览区不该替它执行代码。相对路径的
  * CSS/JS/图片也不会加载（srcDoc 没有文档基地址），需要完整页面时走多文件应用预览。
  */
-export function FilePreview({ path, content, files, onFileClick, onDownload, downloadError }: FilePreviewProps) {
+export function FilePreview({
+  path,
+  content,
+  files,
+  projectId,
+  onFileClick,
+  onDownload,
+  downloadError,
+  upgrading,
+}: FilePreviewProps) {
   const result = content.preview_result;
-  const header = result ? <PreviewBar result={result} onDownload={onDownload} downloadError={downloadError} /> : null;
+  const header = result ? (
+    <PreviewBar result={result} onDownload={onDownload} downloadError={downloadError} upgrading={upgrading} />
+  ) : null;
 
   if (result && isDownloadOnly(result)) {
     return (
@@ -47,15 +64,27 @@ export function FilePreview({ path, content, files, onFileClick, onDownload, dow
   }
 
   if (result && isVisualPreview(result)) {
-    // Phase A 只交付契约：页面资源（PDF/PNG）由 Phase B 接入。已有页数时如实报数，
-    // 没有就说明渲染尚未完成，绝不拿结构化文字冒充页面。
+    if (projectId && (result.renderer === "pdfjs" || previewUsesCachedPdf(result))) {
+      return (
+        <div className="flex h-full flex-col bg-transparent">
+          {header}
+          <PdfPreview
+            projectId={projectId}
+            path={path}
+            result={result}
+            title={result.file_name || path}
+            onDownload={onDownload}
+          />
+        </div>
+      );
+    }
     const pages = result.pages?.length ?? 0;
     return (
       <div className="flex h-full flex-col bg-transparent">
         {header}
         <DownloadBody
           onDownload={onDownload}
-          reason={pages > 0 ? `已生成 ${pages} 页页面资源，浏览器页面查看器将在 Phase B 接入。` : "页面渲染器尚未接入。"}
+          reason={pages > 0 ? `已生成 ${pages} 页页面资源，但当前没有可用的 PDF 查看器。` : "页面渲染器尚未接入。"}
         />
       </div>
     );
@@ -119,10 +148,12 @@ function PreviewBar({
   result,
   onDownload,
   downloadError,
+  upgrading,
 }: {
   result: PreviewResult;
   onDownload?: () => void;
   downloadError?: string;
+  upgrading?: boolean;
 }) {
   const renderer = previewRendererLabel(result);
   const warnings = previewWarningMessages(result);
@@ -131,6 +162,7 @@ function PreviewBar({
       <div className="flex items-center gap-2 px-3 py-1.5 text-[11px]">
         <span className="font-medium text-muted">{previewHeadline(result)}</span>
         {renderer && <span className="truncate text-faint">{renderer}</span>}
+        {upgrading && <span className="shrink-0 text-brand">正在生成页面预览…</span>}
         {onDownload && (
           <button
             type="button"
