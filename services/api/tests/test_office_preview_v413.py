@@ -2,7 +2,7 @@
 """Office 产物预览：docx / xlsx / pptx 的文本层抽取。
 
 产物能生成却看不见，等于没交付。这里锁住三条：能抽到标题/段落/表格/工作表/
-幻灯片文字；坏文件降级成空预览而不是抛错；表格按代码块给出可读对齐。
+幻灯片文字；坏文件降级成空预览而不是抛错；表格按 Markdown 表格输出，预览层渲染成真表格。
 """
 from __future__ import annotations
 
@@ -27,8 +27,9 @@ def test_docx_preview_keeps_headings_paragraphs_and_tables(tmp_path):
 
     assert "# 项目计划书" in result["text"]
     assert "第一段内容。" in result["text"]
-    assert "```text" in result["text"]
-    assert "LR10D" in result["text"]
+    assert "| 名称 | 数量 |" in result["text"]
+    assert "| --- | --- |" in result["text"]
+    assert "| LR10D | 3 |" in result["text"]
     assert "Word 文档" in result["summary"]
     assert result["truncated"] is False
 

@@ -45,16 +45,16 @@ def _table(rows: list[list[object]]) -> str:
     body = rows[1:]
     width = max(len(row) for row in rows)
     header = header + [""] * (width - len(header))
+    columns = min(width, MAX_TABLE_COLS)
     lines = [
-        "| " + " | ".join(_cell(item) for item in header[:MAX_TABLE_COLS]) + " |",
-        "|" + "|".join([" --- "] * min(width, MAX_TABLE_COLS)) + "|",
+        "| " + " | ".join(_cell(item) for item in header[:columns]) + " |",
+        "| " + " | ".join(["---"] * columns) + " |",
     ]
     for row in body[:MAX_TABLE_ROWS]:
         cells = list(row) + [""] * (width - len(row))
-        lines.append("| " + " | ".join(_cell(item) for item in cells[:MAX_TABLE_COLS]) + " |")
-    # 前端 Markdown 渲染器不认表格语法；包进代码块，至少保证按行列对齐可读，
-    # 而不是把每一行挤成一段带竖线的正文。
-    return "```text\n" + "\n".join(lines) + "\n```"
+        lines.append("| " + " | ".join(_cell(item) for item in cells[:columns]) + " |")
+    # 真实的 Markdown 表格：预览层会渲染成 HTML 表格，和 Word 里的行列结构一致。
+    return "\n".join(lines)
 
 
 def _docx(path: Path) -> tuple[list[str], str]:

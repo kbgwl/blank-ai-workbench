@@ -116,9 +116,16 @@ export function MarkdownView({ text, files, onFileClick }: { text: string } & An
       {blocks.map((block, index) => {
         if (block.kind === "code") return <CodeBlock key={index} text={block.text} lang={block.lang} />;
         if (block.kind === "heading") {
-          const size = block.level <= 2 ? "text-[14px] font-semibold" : "text-[14px] font-semibold";
+          // 文档预览要能看出层级：一级标题明显大于正文，二级次之。
+          const size =
+            block.level === 1
+              ? "text-[19px] font-semibold tracking-[-0.01em]"
+              : block.level === 2
+                ? "text-[16px] font-semibold"
+                : "text-[14px] font-semibold";
+          const spacing = block.level === 1 ? "mt-5 mb-2" : "mt-4 mb-1.5";
           return (
-            <p key={index} className={`mt-4 mb-1.5 first:mt-0 ${size}`}>
+            <p key={index} className={`${spacing} first:mt-0 ${size}`}>
               <InlineView spans={block.spans} files={files} onFileClick={onFileClick} />
             </p>
           );
@@ -143,6 +150,40 @@ export function MarkdownView({ text, files, onFileClick }: { text: string } & An
             <blockquote key={index} className="my-2 border-l-2 border-line-strong pl-3 text-muted">
               <InlineView spans={block.spans} files={files} onFileClick={onFileClick} />
             </blockquote>
+          );
+        }
+        if (block.kind === "table") {
+          return (
+            <div key={index} className="my-3 overflow-x-auto rounded-lg border border-line">
+              <table className="w-full border-collapse text-[12px]">
+                <thead>
+                  <tr className="bg-surface-2">
+                    {block.header.map((cell, cellIndex) => (
+                      <th
+                        key={cellIndex}
+                        className="border-b border-line px-2.5 py-1.5 text-left font-semibold text-text"
+                      >
+                        <InlineView spans={cell} files={files} onFileClick={onFileClick} />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, rowIndex) => (
+                    <tr key={rowIndex} className="even:bg-surface-2/40">
+                      {row.map((cell, cellIndex) => (
+                        <td
+                          key={cellIndex}
+                          className="border-b border-line/60 px-2.5 py-1.5 align-top text-muted last:border-b-0"
+                        >
+                          <InlineView spans={cell} files={files} onFileClick={onFileClick} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           );
         }
         if (block.kind === "hr") {

@@ -104,6 +104,8 @@ export type TaskPanelProps = {
   acceptance?: AcceptanceItem[];
   test?: TestInfo | null;
   taskId?: string;
+  /** 证据包正在加载：产物/改动暂时为空不代表真的没有。 */
+  loading?: boolean;
   onRollbackSuccess?: () => void;
   onClose: () => void;
 };
@@ -671,13 +673,22 @@ export function TaskPanel(props: TaskPanelProps) {
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
               {artifacts.length === 0 ? (
-                <RailEmpty
-                  compact
-                  fill
-                  icon={<RailIcon d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" />}
-                  title="还没有产物"
-                  body="任务生成或新写入的文件会出现在这里。"
-                />
+                props.loading ? (
+                  <div className="grid h-full place-items-center px-4 text-center" aria-label="正在读取产物">
+                    <div>
+                      <div className="mx-auto size-7 animate-spin rounded-full border-2 border-line border-t-brand" />
+                      <p className="mt-3 text-[11px] text-faint">正在读取产物…</p>
+                    </div>
+                  </div>
+                ) : (
+                  <RailEmpty
+                    compact
+                    fill
+                    icon={<RailIcon d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" />}
+                    title="还没有产物"
+                    body="任务生成或新写入的文件会出现在这里。"
+                  />
+                )
               ) : artifactGroups.length === 0 ? (
                 <RailEmpty
                   compact

@@ -20,6 +20,7 @@ export type MdBlock =
   | { kind: "code"; lang: string; text: string }
   | { kind: "heading"; level: number; spans: Inline[] }
   | { kind: "list"; ordered: boolean; items: Inline[][] }
+  | { kind: "table"; header: Inline[][]; rows: Inline[][][] }
   | { kind: "quote"; spans: Inline[] }
   | { kind: "hr" };
 
@@ -58,6 +59,28 @@ const FENCE = /^\s*```(\S*)\s*$/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const UL = /^\s*[-*+]\s+(.*)$/;
 const OL = /^\s*\d+[.)]\s+(.*)$/;
+const TABLE_SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+
+/** 拆表格行：支持 `\|` 转义；首尾竖线可有可无。 */
+function tableCells(line: string): Inline[][] {
+  const body = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  const cells: string[] = [];
+  let current = "";
+  for (let index = 0; index < body.length; index += 1) {
+    const char = body[index];
+    if (char === "\\" && body[index + 1] === "|") {
+      current += "|";
+      index += 1;
+    } else if (char === "|") {
+      cells.push(current);
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current);
+  return cells.map((cell) => parseInline(cell.trim()));
+}
 
 export function parseMarkdown(source: string): MdBlock[] {
   const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
@@ -126,6 +149,26 @@ export function parseMarkdown(source: string): MdBlock[] {
         items.push(parseInline(text));
       }
       blocks.push({ kind: "list", ordered, items });
+      continue;
+    }
+
+    // GFM 表格：表头 + 分隔行。Office 预览把 docx 表格转成这种形式，
+    // 预览里应当是真表格，而不是一段带竖线的纯文本。
+    if (
+      line.includes("|") &&
+      index + 1 < lines.length &&
+      TABLE_SEPARATOR.test(lines[index + 1])
+    ) {
+      const header = tableCells(line);
+      index += 2;
+      const rows: Inline[][][] = [];
+      while (index < lines.length && lines[index].trim() && lines[index].includes("|")) {
+        const cells = tableCells(lines[index]);
+        while (cells.length < header.length) cells.push(parseInline(""));
+        rows.push(cells.slice(0, header.length));
+        index += 1;
+      }
+      blocks.push({ kind: "table", header, rows });
       continue;
     }
 

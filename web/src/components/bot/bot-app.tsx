@@ -141,6 +141,8 @@ export function BotApp() {
   const [conv, setConv] = useState<Conversation | null>(null);
   const [convError, setConvError] = useState<string | null>(null);
   const [loadingConv, setLoadingConv] = useState(false);
+  /** 证据包还没回来：产物面板显示“正在读取”，而不是误报“没有产物”。 */
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
 
   /** 当前要盯住的那一轮。它决定 SSE 连谁、右侧面板显示谁。 */
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
@@ -478,11 +480,15 @@ export function BotApp() {
       .catch(() => undefined);
     // 结束的一轮也把证据取一次：右侧面板的 diff 来自这里，不取的话历史轮次的
     // 文件行只有路径没有 diff，点开是空的——看起来就是"点了没反应"。
+    setEvidenceLoading(true);
     fetchEvidence(activeTaskId)
       .then((next) => {
         if (alive && next) setEvidence(next);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) setEvidenceLoading(false);
+      });
     return () => {
       alive = false;
     };
@@ -1636,6 +1642,7 @@ export function BotApp() {
           acceptance={activeEvidence?.acceptance ?? evidence?.acceptance ?? []}
           test={activeEvidence?.test ?? evidence?.test ?? null}
           taskId={lastTurn.id}
+          loading={evidenceLoading}
           onClose={() => setPanelOpenSaved(false)}
         />
       )}

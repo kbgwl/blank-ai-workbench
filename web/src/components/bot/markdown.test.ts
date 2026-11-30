@@ -87,3 +87,13 @@ test("空输入不产生任何块", () => {
   assert.deepEqual(parseMarkdown(""), []);
   assert.deepEqual(parseMarkdown("   \n\n"), []);
 });
+
+test("管道表格渲染成 table 块，转义竖线留在单元格里", () => {
+  const blocks = parseMarkdown("| 阶段 | 周期 |\n| --- | --- |\n| 研发 | 第\\|一周 |");
+  assert.equal(blocks.length, 1);
+  const table = blocks[0];
+  assert.equal(table.kind, "table");
+  if (table.kind !== "table") return;
+  assert.deepEqual(table.header.map((cell) => cell.map((span) => span.text).join("")), ["阶段", "周期"]);
+  assert.deepEqual(table.rows[0].map((cell) => cell.map((span) => span.text).join("")), ["研发", "第|一周"]);
+});
