@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""产物页面渲染器（v6 Phase B）。
+"""产物页面渲染器（v6 Phase B/C）。
 
-当前只接入 Windows 已安装的 PowerPoint COM：只读打开、强制禁用宏、无窗口、
-导出 PDF。所有转换都在独立 PowerShell 子进程里跑，主进程不碰 COM；超时会
-杀掉整棵子进程树，避免 PowerPoint 残留。
+接入 Windows 已安装的 Office COM：只读打开、强制禁用宏、无窗口、导出 PDF。
+所有转换都在独立 PowerShell 子进程里跑，主进程不碰 COM；超时会杀掉整棵子进程树，
+脚本退出后再清掉本次新起的 Office 进程，避免 Excel/Word 残留在后台。
 
 没有渲染器时这里只返回“不可用”，调用方必须退回结构化预览或下载，不能假装
 已经渲染出页面。
@@ -19,12 +19,36 @@ from dataclasses import dataclass
 from pathlib import Path
 
 RENDERER_POWERPOINT = "powerpoint_com"
-RENDERER_VERSION = "office-com-saveas-pdf-1"
+RENDERER_WORD = "word_com"
+RENDERER_EXCEL = "excel_com"
+RENDERER_VERSION = "office-com-export-pdf-2"
 MAX_SOURCE_BYTES = 200 * 1024 * 1024
 MAX_PAGES = 200
 DEFAULT_TIMEOUT_SECONDS = 120.0
 
-_POWERPOINT_SCRIPT = Path(__file__).with_name("renderers") / "office_powerpoint.ps1"
+_RENDERER_LABELS = {
+    RENDERER_POWERPOINT: "PowerPoint",
+    RENDERER_WORD: "Word",
+    RENDERER_EXCEL: "Excel",
+}
+_RENDERER_EXES = {
+    RENDERER_POWERPOINT: "POWERPNT.EXE",
+    RENDERER_WORD: "WINWORD.EXE",
+    RENDERER_EXCEL: "EXCEL.EXE",
+}
+_RENDERER_SCRIPTS = {
+    RENDERER_POWERPOINT: Path(__file__).with_name("renderers") / "office_powerpoint.ps1",
+    RENDERER_WORD: Path(__file__).with_name("renderers") / "office_word.ps1",
+    RENDERER_EXCEL: Path(__file__).with_name("renderers") / "office_excel.ps1",
+}
+OFFICE_RENDERERS = {
+    ".pptx": RENDERER_POWERPOINT,
+    ".ppt": RENDERER_POWERPOINT,
+    ".docx": RENDERER_WORD,
+    ".doc": RENDERER_WORD,
+    ".xlsx": RENDERER_EXCEL,
+    ".xls": RENDERER_EXCEL,
+}
 
 
 @dataclass(frozen=True)
@@ -40,13 +64,23 @@ def _powershell() -> str:
     return shutil.which("powershell.exe") or shutil.which("powershell") or ""
 
 
-def office_powerpoint_status() -> tuple[bool, str]:
-    """PowerPoint COM 是否可用；返回 (available, reason)。"""
+def renderer_for_suffix(suffix: str) -> str | None:
+    return OFFICE_RENDERERS.get(str(suffix or "").lower())
+
+
+def renderer_label(renderer: str) -> str:
+    return _RENDERER_LABELS.get(renderer, "Office")
+
+
+def _office_status(renderer: str) -> tuple[bool, str]:
+    label = renderer_label(renderer)
+    exe = _RENDERER_EXES.get(renderer, "")
     if sys.platform != "win32":
-        return False, "PowerPoint COM 仅在 Windows 上可用"
-    shell = _powershell()
-    if not shell:
+        return False, f"{label} COM 仅在 Windows 上可用"
+    if not _powershell():
         return False, "未找到 powershell.exe，无法启动 COM 渲染器"
+    if not exe:
+        return False, f"未知的 Office 渲染器：{renderer}"
     try:
         import winreg
 
@@ -54,22 +88,38 @@ def office_powerpoint_status() -> tuple[bool, str]:
             try:
                 with winreg.OpenKey(
                     hive,
-                    r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\POWERPNT.EXE",
+                    rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}",
                 ) as key:
                     value = str(winreg.QueryValueEx(key, "")[0] or "")
                     if value and Path(value).exists():
-                        return True, "PowerPoint COM 可用（只读打开，强制禁用宏，导出 PDF）"
+                        return True, f"{label} COM 可用（只读打开，强制禁用宏，导出 PDF）"
             except OSError:
                 continue
     except ImportError:  # pragma: no cover - 非 Windows
         pass
-    for candidate in (
-        Path(r"C:\Program Files\Microsoft Office\root\Office16\POWERPNT.EXE"),
-        Path(r"C:\Program Files (x86)\Microsoft Office\root\Office16\POWERPNT.EXE"),
+    for folder in (
+        Path(r"C:\Program Files\Microsoft Office\root\Office16"),
+        Path(r"C:\Program Files (x86)\Microsoft Office\root\Office16"),
     ):
-        if candidate.exists():
-            return True, "PowerPoint COM 可用（只读打开，强制禁用宏，导出 PDF）"
-    return False, "未检测到 PowerPoint；Office 页面渲染不可用"
+        if (folder / exe).exists():
+            return True, f"{label} COM 可用（只读打开，强制禁用宏，导出 PDF）"
+    return False, f"未检测到 {label}；页面渲染不可用"
+
+
+def office_status_for(renderer: str) -> tuple[bool, str]:
+    return _office_status(renderer)
+
+
+def office_powerpoint_status() -> tuple[bool, str]:
+    return _office_status(RENDERER_POWERPOINT)
+
+
+def office_word_status() -> tuple[bool, str]:
+    return _office_status(RENDERER_WORD)
+
+
+def office_excel_status() -> tuple[bool, str]:
+    return _office_status(RENDERER_EXCEL)
 
 
 def _kill_tree(pid: int) -> None:
@@ -86,16 +136,19 @@ def _kill_tree(pid: int) -> None:
         pass
 
 
-def render_powerpoint_to_pdf(
+def render_office_to_pdf(
     source: Path,
     output: Path,
     *,
+    renderer: str,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> None:
-    """用 PowerPoint COM 把 PPTX/PPT 导出成 PDF。
+    """用对应 Office COM 把 DOCX/XLSX/PPTX 导出成 PDF。
 
     子进程失败、超时、文件不存在都抛 ``RenderFailure``，由调用方降级。
     """
+    label = renderer_label(renderer)
+    script = _RENDERER_SCRIPTS.get(renderer)
     source = Path(source)
     output = Path(output)
     if not source.exists():
@@ -106,9 +159,9 @@ def render_powerpoint_to_pdf(
     if not shell:
         raise RenderFailure("renderer_unavailable", "未找到 powershell.exe")
     if sys.platform != "win32":
-        raise RenderFailure("renderer_unavailable", "PowerPoint COM 仅在 Windows 上可用")
-    if not _POWERPOINT_SCRIPT.exists():
-        raise RenderFailure("renderer_unavailable", "缺少 PowerPoint 渲染脚本")
+        raise RenderFailure("renderer_unavailable", f"{label} COM 仅在 Windows 上可用")
+    if script is None or not script.exists():
+        raise RenderFailure("renderer_unavailable", f"缺少 {label} 渲染脚本")
 
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists():
@@ -120,7 +173,7 @@ def render_powerpoint_to_pdf(
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        str(_POWERPOINT_SCRIPT),
+        str(script),
         "-Source",
         str(source),
         "-Output",
@@ -128,7 +181,7 @@ def render_powerpoint_to_pdf(
     ]
     startupinfo = None
     if os.name == "nt":
-        # 不能用 CREATE_NO_WINDOW：PowerPoint COM 在无窗口站里会返回空 Presentation。
+        # 不能用 CREATE_NO_WINDOW：Office COM 在无窗口站里会返回空对象。
         # 用 STARTF_USESHOWWINDOW + SW_HIDE 隐藏控制台，同时保留可用的桌面会话。
         startupinfo = subprocess.STARTUPINFO()
         startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
@@ -152,11 +205,23 @@ def render_powerpoint_to_pdf(
             pass
         raise RenderFailure(
             "render_timeout",
-            f"PowerPoint 导出超过 {int(timeout)} 秒，已终止渲染进程",
+            f"{label} 导出超过 {int(timeout)} 秒，已终止渲染进程",
         ) from None
     if proc.returncode != 0 or not output.exists() or output.stat().st_size <= 0:
         detail = " ".join(str(stderr or "").split())[-300:]
-        raise RenderFailure("render_failed", detail or "PowerPoint 没有生成 PDF")
+        raise RenderFailure("render_failed", detail or f"{label} 没有生成 PDF")
+
+
+def render_powerpoint_to_pdf(source: Path, output: Path, *, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> None:
+    render_office_to_pdf(source, output, renderer=RENDERER_POWERPOINT, timeout=timeout)
+
+
+def render_word_to_pdf(source: Path, output: Path, *, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> None:
+    render_office_to_pdf(source, output, renderer=RENDERER_WORD, timeout=timeout)
+
+
+def render_excel_to_pdf(source: Path, output: Path, *, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> None:
+    render_office_to_pdf(source, output, renderer=RENDERER_EXCEL, timeout=timeout)
 
 
 def pdf_page_info(path: Path) -> tuple[tuple[int, float, float], ...]:

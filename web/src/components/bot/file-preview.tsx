@@ -168,9 +168,13 @@ function PreviewBar({
   const badge =
     result.renderer === "powerpoint_com"
       ? "PowerPoint 高保真"
-      : result.renderer === "pdfjs"
-        ? "PDF 高保真"
-        : previewHeadline(result);
+      : result.renderer === "word_com"
+        ? "Word 高保真"
+        : result.renderer === "excel_com"
+          ? "Excel 高保真"
+          : result.renderer === "pdfjs"
+            ? "PDF 高保真"
+            : previewHeadline(result);
 
   if (visual) {
     return (

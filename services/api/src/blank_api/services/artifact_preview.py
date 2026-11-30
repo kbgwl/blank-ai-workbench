@@ -30,8 +30,11 @@ from blank_api.services.artifact_render import (
     RENDERER_VERSION,
     RenderFailure,
     new_temp_pdf,
+    office_excel_status,
     office_powerpoint_status,
+    office_word_status,
     pdf_page_info,
+    render_office_to_pdf,
     render_powerpoint_to_pdf,
 )
 from blank_api.services.workspace import resolve_inside
@@ -440,8 +443,14 @@ def load_cached_visual_preview(project_id: str, preview_id: str) -> PreviewResul
     )
 
 
-def cached_powerpoint_preview(project_id: str, sha: str) -> tuple[str, PreviewResult] | None:
-    preview_id = preview_cache_key(project_id, sha)
+def cached_visual_preview(
+    project_id: str,
+    sha: str,
+    *,
+    renderer: str,
+    version: str = RENDERER_VERSION,
+) -> tuple[str, PreviewResult] | None:
+    preview_id = preview_cache_key(project_id, sha, renderer=renderer, version=version)
     result = load_cached_visual_preview(project_id, preview_id)
     return (preview_id, result) if result is not None else None
 
@@ -487,7 +496,7 @@ def _cleanup_cache(root: Path) -> None:
         shutil.rmtree(child, ignore_errors=True)
 
 
-def _store_powerpoint_preview(
+def _store_office_preview(
     *,
     project_id: str,
     source: Path,
@@ -495,8 +504,9 @@ def _store_powerpoint_preview(
     pages: tuple[tuple[int, float, float], ...],
     pdf_path: Path,
     download_url: str,
+    renderer: str,
 ) -> PreviewResult:
-    preview_id = preview_cache_key(project_id, sha)
+    preview_id = preview_cache_key(project_id, sha, renderer=renderer, version=RENDERER_VERSION)
     target_dir = _cache_root() / preview_id
     target_dir.mkdir(parents=True, exist_ok=True)
     document = target_dir / "document.pdf"
@@ -508,7 +518,7 @@ def _store_powerpoint_preview(
         "size": source.stat().st_size,
         "sha256": sha,
         "original_download_url": download_url,
-        "renderer": RENDERER_POWERPOINT,
+        "renderer": renderer,
         "renderer_version": RENDERER_VERSION,
         "pages": [
             {"index": index, "width": width, "height": height}
@@ -526,6 +536,48 @@ def _store_powerpoint_preview(
     return result
 
 
+def build_office_visual_preview(
+    root: Path | str,
+    relative: str,
+    project_id: str,
+    *,
+    sha: str,
+    download_url: str,
+    renderer: str,
+) -> PreviewResult:
+    """DOCX/XLSX/PPTX → 对应 Office COM → PDF，并写入缓存。
+
+    调用方必须在子线程里跑；本函数内部再给 COM 子进程设超时。
+    """
+    source = resolve_inside(root, relative)
+    cached = cached_visual_preview(project_id, sha, renderer=renderer)
+    if cached is not None:
+        return cached[1]
+    cache_root = _cache_root()
+    tmp = new_temp_pdf(cache_root)
+    try:
+        if renderer == RENDERER_POWERPOINT:
+            render_powerpoint_to_pdf(source, tmp)
+        else:
+            render_office_to_pdf(source, tmp, renderer=renderer)
+        pages = pdf_page_info(tmp)
+        return _store_office_preview(
+            project_id=project_id,
+            source=source,
+            sha=sha,
+            pages=pages,
+            pdf_path=tmp,
+            download_url=download_url,
+            renderer=renderer,
+        )
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
 def build_powerpoint_visual_preview(
     root: Path | str,
     relative: str,
@@ -534,33 +586,15 @@ def build_powerpoint_visual_preview(
     sha: str,
     download_url: str,
 ) -> PreviewResult:
-    """PPTX/PPT → PowerPoint COM → PDF，并写入缓存。
-
-    调用方必须在子线程里跑；本函数内部再给 COM 子进程设超时。
-    """
-    source = resolve_inside(root, relative)
-    cached = cached_powerpoint_preview(project_id, sha)
-    if cached is not None:
-        return cached[1]
-    cache_root = _cache_root()
-    tmp = new_temp_pdf(cache_root)
-    try:
-        render_powerpoint_to_pdf(source, tmp)
-        pages = pdf_page_info(tmp)
-        return _store_powerpoint_preview(
-            project_id=project_id,
-            source=source,
-            sha=sha,
-            pages=pages,
-            pdf_path=tmp,
-            download_url=download_url,
-        )
-    finally:
-        if tmp.exists():
-            try:
-                tmp.unlink()
-            except OSError:
-                pass
+    """兼容旧调用：PPTX/PPT → PowerPoint COM → PDF。"""
+    return build_office_visual_preview(
+        root,
+        relative,
+        project_id,
+        sha=sha,
+        download_url=download_url,
+        renderer=RENDERER_POWERPOINT,
+    )
 
 
 def with_warning(result: PreviewResult, warning: PreviewWarning) -> PreviewResult:
@@ -662,7 +696,9 @@ def _office_preview(target: Path, stat, sha: str, download_url: str, suffix: str
 def renderer_capabilities() -> tuple[RendererCapability, ...]:
     """探测当前机器可用的预览渲染器。只报告事实，不因缺失假装能渲染。"""
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
-    office_ok, office_reason = office_powerpoint_status()
+    powerpoint_ok, powerpoint_reason = office_powerpoint_status()
+    word_ok, word_reason = office_word_status()
+    excel_ok, excel_reason = office_excel_status()
     worker = Path(__file__).resolve().parents[5] / "web" / "public" / "pdf.worker.min.mjs"
     return (
         RendererCapability("structured", True, "builtin", "内置文本/表格解析器可用"),
@@ -674,10 +710,22 @@ def renderer_capabilities() -> tuple[RendererCapability, ...]:
             "" if soffice else "未检测到 soffice / libreoffice；Office 页面渲染不可用",
         ),
         RendererCapability(
-            "office_com",
-            office_ok,
-            RENDERER_VERSION if office_ok else "",
-            office_reason,
+            "powerpoint_com",
+            powerpoint_ok,
+            RENDERER_VERSION if powerpoint_ok else "",
+            powerpoint_reason,
+        ),
+        RendererCapability(
+            "word_com",
+            word_ok,
+            RENDERER_VERSION if word_ok else "",
+            word_reason,
+        ),
+        RendererCapability(
+            "excel_com",
+            excel_ok,
+            RENDERER_VERSION if excel_ok else "",
+            excel_reason,
         ),
         RendererCapability(
             "pdfjs",

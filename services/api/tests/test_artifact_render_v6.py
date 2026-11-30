@@ -1,6 +1,6 @@
-"""v6 Phase B：PPTX → PDF 渲染链与缓存。
+"""v6 Phase B/C：Office → PDF 渲染链与缓存。
 
-真实 PowerPoint COM 验证放在手工验收；这里锁住可重复的契约：
+真实 Office COM 验证放在手工验收；这里锁住可重复的契约：
 
 1. 渲染成功后是 converted_render / high，页数来自真实 PDF；
 2. 同一文件第二次命中缓存，不再启动渲染器；
@@ -18,12 +18,18 @@ from blank_api.services import artifact_preview
 from blank_api.services.artifact_preview import (
     FIDELITY_HIGH,
     MODE_CONVERTED_RENDER,
+    build_office_visual_preview,
     build_powerpoint_visual_preview,
     load_cached_visual_preview,
     preview_cache_key,
     preview_document_path,
 )
-from blank_api.services.artifact_render import pdf_page_info
+from blank_api.services.artifact_render import (
+    RENDERER_EXCEL,
+    RENDERER_WORD,
+    pdf_page_info,
+    renderer_for_suffix,
+)
 
 
 def _write_pdf(path: Path, pages: int = 3) -> None:
@@ -102,6 +108,57 @@ def test_powerpoint_visual_preview_caches_by_project_and_sha(tmp_path, monkeypat
     assert calls["n"] == 1
 
 
+@pytest.mark.parametrize(
+    ("renderer", "suffix"),
+    [(RENDERER_WORD, "docx"), (RENDERER_EXCEL, "xlsx")],
+)
+def test_word_and_excel_visual_preview_use_their_own_cache(tmp_path, monkeypatch, renderer, suffix):
+    cache = tmp_path / "cache"
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    source = workspace / f"report.{suffix}"
+    source.write_bytes(f"fake-{suffix}".encode())
+    sha = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    calls = {"n": 0}
+
+    def fake_render(_source, output_path, **_kwargs):
+        calls["n"] += 1
+        _write_pdf(output_path, pages=2)
+
+    monkeypatch.setattr(artifact_preview, "_cache_root", lambda: cache)
+    monkeypatch.setattr(artifact_preview, "render_office_to_pdf", fake_render)
+
+    first = build_office_visual_preview(
+        workspace,
+        f"report.{suffix}",
+        "project-a",
+        sha=sha,
+        download_url=f"/raw/report.{suffix}",
+        renderer=renderer,
+    )
+    assert first.mode == MODE_CONVERTED_RENDER
+    assert first.renderer == renderer
+    assert len(first.pages) == 2
+    assert calls["n"] == 1
+
+    preview_id = preview_cache_key("project-a", sha, renderer=renderer)
+    assert load_cached_visual_preview("project-a", preview_id) is not None
+    # 不同渲染器的缓存键不同：Word/Excel 不能互相命中。
+    assert preview_cache_key("project-a", sha, renderer=RENDERER_WORD) != preview_cache_key(
+        "project-a", sha, renderer=RENDERER_EXCEL
+    )
+
+
+def test_renderer_for_suffix_covers_word_excel_and_powerpoint():
+    assert renderer_for_suffix(".docx") == RENDERER_WORD
+    assert renderer_for_suffix(".DOC") == RENDERER_WORD
+    assert renderer_for_suffix(".xlsx") == RENDERER_EXCEL
+    assert renderer_for_suffix(".xls") == RENDERER_EXCEL
+    assert renderer_for_suffix(".pptx") == "powerpoint_com"
+    assert renderer_for_suffix(".txt") is None
+
+
 def test_preview_document_path_rejects_traversal_and_bad_ids(tmp_path, monkeypatch):
     monkeypatch.setattr(artifact_preview, "_cache_root", lambda: tmp_path / "cache")
     assert preview_document_path("p", "../meta.json") is None
@@ -126,8 +183,8 @@ async def test_artifact_preview_falls_back_when_powerpoint_is_unavailable(
         json={"path": str(workspace)},
     )
     monkeypatch.setattr(
-        "blank_api.services.artifact_render.office_powerpoint_status",
-        lambda: (False, "测试环境没有 PowerPoint"),
+        "blank_api.services.artifact_render.office_status_for",
+        lambda _renderer: (False, "测试环境没有 Office"),
     )
 
     response = await client.get(
@@ -139,3 +196,45 @@ async def test_artifact_preview_falls_back_when_powerpoint_is_unavailable(
     assert body["mode"] == "structured_preview"
     assert any(item["code"] == "office_render_unavailable" for item in body["warnings"])
     assert body["original_download_url"].endswith("fallback.pptx")
+
+
+@pytest.mark.parametrize("suffix", ["docx", "xlsx"])
+async def test_artifact_preview_falls_back_for_word_and_excel(
+    client, workspace, monkeypatch, suffix
+):
+    name = f"fallback.{suffix}"
+    target = workspace / name
+    if suffix == "docx":
+        from docx import Document
+
+        document = Document()
+        document.add_paragraph("Word fallback")
+        document.save(target)
+    else:
+        from openpyxl import Workbook
+
+        workbook = Workbook()
+        workbook.active.append(["指标", "值"])
+        workbook.active.append(["营收", 1])
+        workbook.save(target)
+
+    created = await client.post("/api/v1/projects", json={"name": "p", "description": "d"})
+    project_id = created.json()["id"]
+    await client.post(
+        f"/api/v1/projects/{project_id}/workspaces",
+        json={"path": str(workspace)},
+    )
+    monkeypatch.setattr(
+        "blank_api.services.artifact_render.office_status_for",
+        lambda _renderer: (False, "测试环境没有 Office"),
+    )
+
+    response = await client.get(
+        f"/api/v1/projects/{project_id}/artifact-preview",
+        params={"path": name},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["mode"] == "structured_preview"
+    assert any(item["code"] == "office_render_unavailable" for item in body["warnings"])
+    assert body["original_download_url"].endswith(name)

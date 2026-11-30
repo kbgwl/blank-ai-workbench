@@ -153,12 +153,14 @@ def test_renderer_capabilities_do_not_pretend_missing_renderers_work():
     caps = {item.kind: item for item in renderer_capabilities()}
     assert caps["structured"].available is True
     assert caps["image"].available is True
-    # 环境相关：有 PowerPoint 就应报可用，没有就必须给出原因；不能两边都空。
-    if caps["office_com"].available:
-        assert caps["office_com"].version
-        assert "PowerPoint" in caps["office_com"].reason
-    else:
-        assert caps["office_com"].reason
+    assert {"powerpoint_com", "word_com", "excel_com"} <= set(caps)
+    # 环境相关：有对应 Office 应用就应报可用，没有就必须给出原因；不能两边都空。
+    for kind, label in (("powerpoint_com", "PowerPoint"), ("word_com", "Word"), ("excel_com", "Excel")):
+        if caps[kind].available:
+            assert caps[kind].version
+            assert label in caps[kind].reason
+        else:
+            assert caps[kind].reason
     # PDF.js 由前端 worker 提供；没有构建产物时必须说清。
     if not caps["pdfjs"].available:
         assert caps["pdfjs"].reason
@@ -212,5 +214,5 @@ async def test_file_api_exposes_preview_contract_and_capabilities(client, worksp
     capabilities = await client.get(f"/api/v1/projects/{project_id}/artifact-preview/capabilities")
     assert capabilities.status_code == 200
     kinds = {item["kind"] for item in capabilities.json()["renderers"]}
-    assert {"structured", "image", "libreoffice", "office_com", "pdfjs"} <= kinds
+    assert {"structured", "image", "libreoffice", "powerpoint_com", "word_com", "excel_com", "pdfjs"} <= kinds
     assert target.read_bytes() == before

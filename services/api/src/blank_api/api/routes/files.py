@@ -51,9 +51,9 @@ async def get_preview_capabilities(db: DbSession, project_id: str) -> dict:
 
 @router.get("/artifact-preview")
 async def get_artifact_preview(db: DbSession, project_id: str, path: str = Query(min_length=1)) -> dict:
-    """页面级预览：PPTX 用 PowerPoint COM 转 PDF；其余返回 Phase A 契约。
+    """页面级预览：DOCX/XLSX/PPTX 用对应 Office COM 转 PDF；其余返回 Phase A 契约。
 
-    渲染是长任务（PowerPoint 启动 + 导出），放在线程里并在外层再加一道超时；
+    渲染是长任务（Office 启动 + 导出），放在线程里并在外层再加一道超时；
     失败一定退回结构化/下载，不会返回一个假的 converted_render。
     """
     root = await _workspace_root(db, project_id)
@@ -61,11 +61,11 @@ async def get_artifact_preview(db: DbSession, project_id: str, path: str = Query
     download_url = f"/api/v1/projects/{quote(project_id)}/file/raw?path={quote(path)}"
     from blank_api.services.artifact_preview import (
         PreviewWarning,
-        build_powerpoint_visual_preview,
+        build_office_visual_preview,
         build_preview_result,
         with_warning,
     )
-    from blank_api.services.artifact_render import RenderFailure, office_powerpoint_status
+    from blank_api.services.artifact_render import RenderFailure, office_status_for, renderer_for_suffix
 
     built = await asyncio.wait_for(
         asyncio.to_thread(
@@ -79,10 +79,11 @@ async def get_artifact_preview(db: DbSession, project_id: str, path: str = Query
     )
     result = built.result
     suffix = str(path).lower().rsplit(".", 1)[-1] if "." in str(path) else ""
-    if suffix not in ("pptx", "ppt"):
+    renderer = renderer_for_suffix(f".{suffix}")
+    if not renderer:
         return result.to_dict()
 
-    available, reason = office_powerpoint_status()
+    available, reason = office_status_for(renderer)
     if not available:
         return with_warning(
             result,
@@ -96,12 +97,13 @@ async def get_artifact_preview(db: DbSession, project_id: str, path: str = Query
     try:
         visual = await asyncio.wait_for(
             asyncio.to_thread(
-                build_powerpoint_visual_preview,
+                build_office_visual_preview,
                 root,
                 path,
                 project_id,
                 sha=result.sha256,
                 download_url=download_url,
+                renderer=renderer,
             ),
             timeout=150,
         )
