@@ -77,6 +77,24 @@ def test_broken_frontend_with_handoff_is_not_success():
     assert resolve_status({"verdict": result, "validation": VALIDATION}) == "failed"
 
 
+def test_material_request_after_delivery_does_not_block():
+    """报告已生成，只是请用户提供内部材料来完善估算：这是可选补充，不是没做完。
+
+    真机 930d90a5：调研报告 docx 已产出（86 段、9 张表），交付写
+    「需要你：向园区索取…四项原始材料，补齐后再修改报告中的估算部分」，
+    旧词表因「补齐」把整轮判成 failed。
+    """
+    from blank_api.services.agent.verifier import _delivery_is_incomplete
+
+    report = (
+        "完成：`北邮国昊调研报告.docx` 已生成并读回校验\n"
+        "改动：1 个文件（北邮国昊调研报告.docx）\n"
+        "需要你：向园区索取实缴资本、经营数据、入驻企业清单、校地共建协议四项原始材料，"
+        "补齐后再修改报告中的估算部分"
+    )
+    assert _delivery_is_incomplete(report) is False
+
+
 def test_cleanup_handoff_still_does_not_block():
     """「需要你：手动删除验证残留」是收尾交接，不是没做完——不能被新词误伤。"""
     report = (

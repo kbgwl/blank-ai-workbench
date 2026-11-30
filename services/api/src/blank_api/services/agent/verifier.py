@@ -95,6 +95,14 @@ _INCOMPLETE_MARKS = (
     "无反应", "没反应", "进不去", "打不开", "无法打开", "不工作",
     "不显示", "未显示", "未生效", "没生效",
 )
+# 「需要你：」只是向用户索取外部材料/数据，交付物本身已经做完：这是可选的信息补充，
+# 不是把活交回用户。与下面的返工词配合判断，避免把正常的"请提供资料"判成失败。
+_EXTERNAL_INPUT_MARKS = ("材料", "资料", "原始数据", "数据源", "数据文件")
+# 要求用户对**交付物本身**返工，才是没做完。补足/补齐正文属于返工；补齐材料不属于。
+_REWORK_MARKS = (
+    "修复", "重做", "重写", "重新写", "重新做", "重跑", "重新跑", "恢复", "改好",
+    "补足正文", "补全正文", "补齐正文", "补写正文", "补足内容", "补全内容",
+)
 # 「需要你：」里要求用户**重做/恢复/修复工作**，才是没做完的证据。
 # 清理验证残留、补装工具链这类收尾交接不算：真机 coding-012/028/035 测试退出码
 # 都是 0、文件都改对了，只因写了「需要你：手动删除验证残留」被判失败——那些残留
@@ -176,7 +184,17 @@ def _delivery_is_incomplete(report: str) -> bool:
             needs = line[len("需要你："):].strip()
     if any(mark in completed for mark in _INCOMPLETE_MARKS):
         return True
-    return bool(needs) and any(mark in needs for mark in _HANDOFF_MARKS)
+    if not needs:
+        return False
+    # 交付物已经生成时，请用户提供外部材料/数据来进一步完善，不等于"活没干完"：
+    # 真机 930d90a5 的调研报告已产出（86 段、9 张表），只因为「需要你：向园区
+    # 索取…原始材料，补齐后再修改估算部分」里的「补齐」被判失败。只有同时要求
+    # 修复/重做/补足正文这类交付物本身的返工，才算未完成。
+    if any(mark in needs for mark in _EXTERNAL_INPUT_MARKS) and not any(
+        mark in needs for mark in _REWORK_MARKS
+    ):
+        return False
+    return any(mark in needs for mark in _HANDOFF_MARKS)
 
 
 def _touches_test_artifact(path: str) -> bool:
