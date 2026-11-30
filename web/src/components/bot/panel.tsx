@@ -426,7 +426,7 @@ export function TaskPanel(props: TaskPanelProps) {
   ]).filter((change) => !isInternalPath(change.path));
   // 办公文档/图片没有文本 diff：按交付事件补出来的条目也必须进产物栏，
   // 否则用户能在「改动」里看到路径，却在「产物」里找不到可点开的文件。
-  const DELIVERABLE_SUFFIX = /\.(docx|xlsx|pptx|pdf|png|jpe?g|gif|webp)$/i;
+  const DELIVERABLE_SUFFIX = /\.(docx|xlsx|pptx|pdf|md|markdown|html?|csv|png|jpe?g|gif|webp)$/i;
   const artifacts = files.filter(
     (change) =>
       change.changeType === "created" ||

@@ -46,6 +46,10 @@ SUMMARY_EVENT_TYPES = frozenset(
         "context.measured",
         "context.microcompacted",
         "context.trimmed",
+        # 交付时用快照核对出的真实改动：shell 生成的文件不会经过 write_file，
+        # 没有这组事件，证据包与产物面板会以为本轮什么都没产出。
+        "delivery.recorded",
+        "delivery.snapshot_diff",
         "guardian.auto_approved",
         "guardian.reviewed",
         "model.usage",
@@ -507,6 +511,27 @@ async def build_evidence(
         if changes_limit:
             changes_query = changes_query.limit(changes_limit).offset(changes_offset)
         changes = (await session.execute(changes_query)).scalars().all()
+        # 交付快照看到的改动（含 run_shell/脚本生成的文件）是硬事实。FileChange 只覆盖
+        # 走编辑工具的文件；不把它们补进证据包，产物面板就会出现"交付文本说有文件、
+        # 产物却空"的自相矛盾。
+        detected_paths: list[str] = []
+        for event in reversed(events):
+            payload = event.payload if isinstance(event.payload, dict) else {}
+            if event.type == "delivery.snapshot_diff" and isinstance(payload.get("changed"), list):
+                source = payload.get("changed") or []
+                detected_paths = [str(item).strip() for item in source if str(item).strip()]
+                if detected_paths:
+                    break
+        if not detected_paths:
+            for event in reversed(events):
+                payload = event.payload if isinstance(event.payload, dict) else {}
+                if event.type == "delivery.recorded" and isinstance(payload.get("changed_paths"), list):
+                    detected_paths = [
+                        str(item).strip() for item in payload.get("changed_paths") or []
+                        if str(item).strip()
+                    ]
+                    if detected_paths:
+                        break
         usage_rows = (
             (
                 await session.execute(
@@ -812,6 +837,39 @@ async def build_evidence(
     )
     boundaries = boundary_report(events, started_payload)
     diff_text, diff_truncated = _bounded_diff(changes, DIFF_CHAR_BUDGET)
+    # 把快照核对出的路径补进来（只补没有 FileChange 行的，按路径去重）。
+    # 分页翻页时不重复追加，避免第二页把同一份产物再列一次。
+    tracked_paths = {str(change.path) for change in changes}
+    virtual_paths = (
+        [path for path in dict.fromkeys(detected_paths) if path not in tracked_paths]
+        if changes_offset == 0
+        else []
+    )
+    change_items = [
+        {
+            "path": change.path,
+            "change_type": change.change_type,
+            "backup_path": change.backup_path,
+            "created_at": _iso(change.created_at),
+        }
+        for change in changes
+    ] + [
+        {
+            "path": path,
+            # 快照只知道"变了"，不知道新建还是覆盖；用 modified 作中性值。
+            "change_type": "modified",
+            "backup_path": "",
+            "created_at": None,
+            "detected": True,
+        }
+        for path in virtual_paths
+    ]
+    change_files = [change.path for change in changes] + virtual_paths
+    change_count = len(change_items)
+    change_total = changes_total + len(virtual_paths)
+    change_reversible = all(
+        bool(change.backup_path) or change.change_type == "created" for change in changes
+    ) and not virtual_paths
     return {
         "task": {
             "id": task.id,
@@ -828,29 +886,21 @@ async def build_evidence(
         },
         "acceptance": acceptance,
         "changes": {
-            "count": len(changes),
-            "total": changes_total,
-            "files": [change.path for change in changes],
-            "reversible": all(bool(change.backup_path) or change.change_type == "created" for change in changes),
+            "count": change_count,
+            "total": change_total,
+            "files": change_files,
+            "reversible": change_reversible,
             "diff": diff_text,
-            "items": [
-                {
-                    "path": change.path,
-                    "change_type": change.change_type,
-                    "backup_path": change.backup_path,
-                    "created_at": _iso(change.created_at),
-                }
-                for change in changes
-            ],
+            "items": change_items,
         },
         "changes_meta": {
-            "total": changes_total,
-            "returned": len(changes),
-            "has_more": changes_total > changes_offset + len(changes),
+            "total": change_total,
+            "returned": change_count,
+            "has_more": change_total > changes_offset + change_count,
             "diff_truncated": diff_truncated,
             # 结构化「无需改动」证据（任务书 §3）：成功终态却零文件改动时，前端与
             # 判分器要能直接读到，而不是靠最后一条文本猜"它到底改没改"。
-            "zero_change": changes_total == 0,
+            "zero_change": change_total == 0,
         },
         "validation": validation,
         "governance": governance_summary,
