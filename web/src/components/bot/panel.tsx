@@ -39,6 +39,19 @@ function clampPanelWidth(width: number): number {
   return Math.min(Math.min(PANEL_WIDTH_MAX, viewportMax), Math.max(PANEL_WIDTH_MIN, width));
 }
 
+/** 运行时自己的目录不是用户产物：临时脚本、备份、快照都不该进结果面板。 */
+function isInternalPath(path: string): boolean {
+  const normalized = path.replace(/\\/g, "/").replace(/^\/+/, "");
+  return (
+    normalized === ".blank" ||
+    normalized.startsWith(".blank/") ||
+    normalized.startsWith(".blank_backups/") ||
+    normalized.startsWith(".blank-worktrees/") ||
+    normalized.startsWith(".tmp/") ||
+    normalized.startsWith(".tmp-test/")
+  );
+}
+
 /** 把工作区相对路径拼成可复制的绝对路径；按根路径自身的平台选分隔符。 */
 function joinWorkspacePath(root: string, relative: string): string {
   const sep = root.includes("\\") ? "\\" : "/";
@@ -406,7 +419,11 @@ export function TaskPanel(props: TaskPanelProps) {
   };
 
   const stepChanges = changesFromSteps(props.steps);
-  const files = uniqueChanges([...props.changes, ...(props.workspaceChanges ?? []), ...stepChanges]);
+  const files = uniqueChanges([
+    ...props.changes,
+    ...(props.workspaceChanges ?? []),
+    ...stepChanges,
+  ]).filter((change) => !isInternalPath(change.path));
   // 办公文档/图片没有文本 diff：按交付事件补出来的条目也必须进产物栏，
   // 否则用户能在「改动」里看到路径，却在「产物」里找不到可点开的文件。
   const DELIVERABLE_SUFFIX = /\.(docx|xlsx|pptx|pdf|png|jpe?g|gif|webp)$/i;

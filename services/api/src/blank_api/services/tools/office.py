@@ -328,7 +328,7 @@ def office_tools() -> list[ToolDefinition]:
         ),
         ToolDefinition(
             name="doc_write",
-            description="生成或覆盖办公文档（.docx/.xlsx/.pptx）。docx 传 Markdown 行文本，xlsx 传二维数组或表格行，pptx 传幻灯片数组或以 --- 分隔的 Markdown。",
+            description="生成或覆盖办公文档（.docx/.xlsx/.pptx）。只在用户明确要求 Word、Excel 或 PPT 时使用；用户没有指定格式时写 Markdown（.md），不要默认生成 Office 文件。docx 传 Markdown 行文本，xlsx 传二维数组或表格行，pptx 传幻灯片数组或以 --- 分隔的 Markdown。",
             input_schema={
                 "type": "object",
                 "properties": {
