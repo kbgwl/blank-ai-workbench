@@ -6,7 +6,17 @@ import { readString, writeString } from "@/lib/safe-storage";
 import { API_V1 } from "@/lib/http";
 import type { AcceptanceItem, ChangeItem, TestInfo, UsageInfo } from "../tasks/api";
 import { diffStats } from "../tasks/format";
-import { errorMessage, fetchFile, fetchFileRaw, fetchTree, type FileContent, type TreeEntry } from "../projects/api";
+import {
+  activeWorkspace,
+  errorMessage,
+  fetchFile,
+  fetchFileRaw,
+  fetchProjects,
+  fetchTree,
+  revealWorkspacePath,
+  type FileContent,
+  type TreeEntry,
+} from "../projects/api";
 import { artifactsExport, groupArtifacts } from "./artifacts";
 import { FilePreview } from "./file-preview";
 import { previewExpiry, previewHeadline, previewIsolation } from "./preview-copy";
@@ -27,6 +37,14 @@ function isImagePath(path: string): boolean {
 function clampPanelWidth(width: number): number {
   const viewportMax = typeof window === "undefined" ? PANEL_WIDTH_MAX : Math.max(PANEL_WIDTH_MIN, window.innerWidth - 320);
   return Math.min(Math.min(PANEL_WIDTH_MAX, viewportMax), Math.max(PANEL_WIDTH_MIN, width));
+}
+
+/** 把工作区相对路径拼成可复制的绝对路径；按根路径自身的平台选分隔符。 */
+function joinWorkspacePath(root: string, relative: string): string {
+  const sep = root.includes("\\") ? "\\" : "/";
+  const cleanRoot = root.replace(/[\\/]+$/, "");
+  const cleanRelative = relative.replace(/^[\\/]+/, "").replace(/[\\/]+/g, sep);
+  return cleanRelative ? `${cleanRoot}${sep}${cleanRelative}` : cleanRoot;
 }
 
 function uniqueChanges(rows: ChangeItem[]): ChangeItem[] {
@@ -102,6 +120,8 @@ export function TaskPanel(props: TaskPanelProps) {
   const [activeTabId, setActiveTabId] = useState("changes");
   const [artifactQuery, setArtifactQuery] = useState("");
   const [copiedPath, setCopiedPath] = useState("");
+  /** 当前项目活动工作区的真实绝对路径。复制产物路径时用它拼完整路径。 */
+  const [workspaceRoot, setWorkspaceRoot] = useState("");
   const [previewState, setPreviewState] = useState<PreviewState | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState("");
@@ -323,13 +343,33 @@ export function TaskPanel(props: TaskPanelProps) {
     if (activeTabId === id) setActiveTabId(next[Math.min(index, next.length - 1)]?.id ?? "");
   };
   const shareActive = (): void => {
-    const value = activeTab?.path ?? props.title;
-    void navigator.clipboard?.writeText(value).catch(() => undefined);
+    const value = activeTab?.path
+      ? resolveAbsolutePath(activeTab.path)
+      : Promise.resolve(props.title);
+    void value.then((text) => navigator.clipboard?.writeText(text)).catch(() => undefined);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   };
+  const resolveAbsolutePath = async (path: string): Promise<string> => {
+    let root = workspaceRoot;
+    if (!root && props.projectId) {
+      try {
+        const project = (await fetchProjects()).find((item) => item.id === props.projectId) ?? null;
+        const workspace = activeWorkspace(project);
+        if (workspace) {
+          root = await revealWorkspacePath(props.projectId, workspace.id);
+          if (root) setWorkspaceRoot(root);
+        }
+      } catch {
+        /* 拿不到真实路径就退回相对路径，复制动作不能因此失败 */
+      }
+    }
+    return root ? joinWorkspacePath(root, path) : path;
+  };
   const copyArtifactPath = (path: string): void => {
-    void navigator.clipboard?.writeText(path).catch(() => undefined);
+    void resolveAbsolutePath(path)
+      .then((absolute) => navigator.clipboard?.writeText(absolute))
+      .catch(() => undefined);
     setCopiedPath(path);
     window.setTimeout(() => setCopiedPath((current) => (current === path ? "" : current)), 1600);
   };
