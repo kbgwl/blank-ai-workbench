@@ -1362,3 +1362,192 @@ v6 不建议继续扩展新的 Agent 能力、连接器或页面。先完成：
 - 任务状态与连接状态分维展示、SSE 重连文案、产物空态；
 - Windows 运行时能力清单与 `py -3` 自动换解释器/依赖修复路径；
 - 后端全量回归与 release baseline 自动门禁。
+
+### 2026-11-30 产物预览 Phase A：能力探测与数据契约
+
+按 §7.8 Phase A 落地：
+
+- 新增 `services/artifact_preview.py`：`PreviewResult` / `PreviewWarning` /
+  `PreviewPage` / `RendererCapability` / `BuiltPreview`，以及文件 sha256、MIME、
+  模式、保真度、警告、原文件下载 URL。
+- `/projects/{id}/file` 现在始终返回 `preview_result`；Office 文本抽取改名为
+  `extract_structured_preview`，模式为 `structured_preview`，带
+  `layout_not_preserved` 警告，绝不声称原版式。
+- 图片 → `native_render`（原图，exact）；PDF/SVG/未知二进制 → `download_only`
+  并说明原因；HTML → `structured_preview` 且标注脚本/相对资源不加载。
+- 新增 `GET /projects/{id}/artifact-preview/capabilities`，返回渲染器探测结果。
+- 前端 `FilePreview` 按四种 mode 分流：内容预览显式标注“版式有限”，只读下载
+  分支提供原文件下载；图片预览补下载按钮；SVG 不再当普通图片内联。
+- 本机渲染器探测：structured / image 可用；libreoffice、office_com、pdfjs
+  均不可用（后两者 Phase B 接入）。因此本轮不提供页面截图，Phase B 需要先
+  安装或接入渲染器。
+
+验证：预览/文件/项目相关 **114 passed**；前端 **503 passed**，tsc/lint/build
+通过。新增 `test_artifact_preview_v6.py` 覆盖 sha256 不变、Office 不冒充原版式、
+PDF/SVG/未知二进制降级、渲染器能力不假绿。真实产物复验：DOCX 73 段 / 9 表 /
+9006 字符，PPTX 14 页 / 5240 字符，均返回 `structured_preview` + `limited` +
+`layout_not_preserved`，没有伪造页面。
+
+### Phase B 待办
+
+- PDF.js 页面查看器与缩略图；
+- LibreOffice headless PPTX → PDF（本机未检测到，需要先安装/配置）；
+- Office COM 原生导出（可选）；
+- 14 页 `北邮国美调研报告.pptx` 真实页面回归；
+- 页面资源接口、短期鉴权 URL、缓存与进程树清理。
+
+## 7. P0/P1：全格式产物原版式预览（本次新增需求）
+
+### 7.1 验收结论：当前 PPT “能读文字”，但没有真正预览格式
+
+截图中右侧显示“PPT 演示文稿 · 14 页 · 文本预览，样式与图表已简化”，这不是生成的 PPT 没有格式，而是当前预览层主动把二进制 Office 文件抽成了 Markdown 文本。当前实现的行为是：
+
+1. `services/api/.../office_preview.py` 使用 `python-docx`、`openpyxl`、`python-pptx` 抽取标题、段落、表格、工作表和幻灯片文字；
+2. `/projects/{project_id}/file` 对 Office 文件返回 `preview: "office"` 和文本 `content`；
+3. 前端 `file-preview.tsx` 只把这段内容当作文本展示；只有 DOCX 有一个有限的 HTML 版式分支；
+4. PPT 的主题、母版、字体替换、背景、图表、SmartArt、组合形状、文本溢出、图片裁剪、动画和备注都没有按原文件渲染。
+
+因此，不能继续把 `python-pptx` 重建 HTML 当作“原格式预览”。它最多只能做搜索和降级摘要。目标应改成：**优先用原生/专业渲染器把原文件渲染成 PDF 或页面图像，再在浏览器中展示；没有渲染器时明确提示并提供原文件下载，不能用看起来像原版的半成品误导用户。**
+
+### 7.2 产品目标与边界
+
+“不损格式”在本项目中定义为：预览页面来自原文件的真实排版渲染，文字、图片、表格、图表、页尺寸、分页、页面顺序和主要字体效果与打开原文件一致；预览不修改原始产物。不要承诺浏览器对 Office 动画、宏、外部链接、嵌入对象和交互行为 100% 可执行。
+
+必须区分三个概念：
+
+| 模式 | 目的 | 用户看到的内容 | 是否可称为原版式 |
+|---|---|---|---|
+| `native_render` | PowerPoint/Word/Excel 或同等级渲染器生成页面 | 页面级真实视觉结果 | 是 |
+| `converted_render` | LibreOffice 等转换为 PDF，再用 PDF.js 展示 | 页面级视觉结果，可能有字体/兼容性差异 | 基本是，必须标注转换器 |
+| `structured_preview` | 解析器抽取 Markdown/HTML/表格 | 可搜索的数据和文字 | 否，只能称“内容预览” |
+| `download_only` | 任何渲染失败或格式未知 | 原始文件、大小、哈希、失败原因 | 不适用 |
+
+渲染失败时的正确体验是“原格式预览暂不可用，下载原文件”，而不是继续显示一段没有版式的文字并让用户以为格式丢失。
+
+### 7.3 格式能力矩阵
+
+| 格式 | 首选预览 | 回退 | 禁止作为唯一预览 |
+|---|---|---|---|
+| PPTX/PPT | PowerPoint/LibreOffice → PDF → PDF.js 页面 | 页面 PNG、结构化文字 | 只用 `python-pptx` 拼 HTML |
+| DOCX/DOC | Word/LibreOffice → PDF → PDF.js | 页面 PNG、结构化文字 | 只用段落和表格 HTML |
+| XLSX/XLS/ODS | LibreOffice/Excel → PDF；另提供工作表数据视图 | 每个工作表截图、结构化表格 | 只显示单元格文本 |
+| PDF | PDF.js 原页渲染，服务端可生成缩略图 | 页面 PNG | 抽取文字替代页面 |
+| 图片（PNG/JPEG/GIF/WebP/SVG） | 原图安全展示、缩放、旋转、尺寸信息 | 下载原图 | OCR 文字替代图片 |
+| HTML/HTM | 独立预览沙箱，打包相对资源 | 源码/下载 | 把所有 CSS、图片删掉后 `srcDoc` |
+| Markdown/TXT/CSV/JSON/XML | 结构化文本查看器 | 原文下载 | — |
+| ZIP/二进制/未知格式 | 文件信息、目录清单（安全时）、下载 | — | 伪造文本预览 |
+
+第一阶段只要求 PPTX、DOCX、XLSX、PDF、图片可视预览；第二阶段补齐旧 Office、ODS、HTML 资源包和更多媒体格式。
+
+### 7.4 推荐架构：Preview Broker，而不是在路由里继续堆解析分支
+
+新增独立服务层 `ArtifactPreviewService`，由 API 路由只负责鉴权、路径校验和返回预览描述：
+
+```text
+原始文件
+  -> capability detector（扩展名 + MIME + 魔数）
+  -> renderer broker（受限子进程、超时、资源上限）
+  -> preview artifact cache（按文件哈希/渲染器版本/参数缓存）
+  -> PDF.js / image viewer / structured viewer
+```
+
+建议核心模型：
+
+```text
+PreviewResult {
+  file_name, mime, size, sha256,
+  mode: native_render | converted_render | structured_preview | download_only,
+  renderer, renderer_version, fidelity: exact | high | limited,
+  pages: [{index, width, height, asset_url, thumbnail_url}],
+  text_layer_url?, structured_data_url?,
+  warnings: [{code, message}],
+  original_download_url
+}
+```
+
+建议新接口：
+
+```text
+GET /api/v1/projects/{project_id}/artifact-preview?path=...
+GET /api/v1/projects/{project_id}/artifact-preview/{preview_id}/pages/{page}.pdf
+GET /api/v1/projects/{project_id}/artifact-preview/{preview_id}/pages/{page}.png
+```
+
+不要把完整 PDF 或大段 base64 直接塞进聊天 JSON。接口返回元数据和短期、鉴权的资源 URL；前端按页懒加载，避免 14 页以上的 PPT 一次性压垮聊天面板。
+
+### 7.5 Windows 渲染器策略
+
+实现一个 `RendererRegistry`，启动时探测能力并在设置/诊断页展示：
+
+1. 首选 PowerPoint/Word/Excel COM（机器安装 Microsoft Office 时）：只读打开，禁用宏、外部链接、更新数据和警告弹窗，导出 PDF 后立即关闭文档和进程；
+2. 通用首选 LibreOffice headless：独立临时目录、无用户配置目录、无网络、超时后杀掉整个进程树；
+3. PDF.js 只负责浏览器展示，不负责 Office 转换；
+4. 两种 Office 渲染器都不可用时，保留 `structured_preview` 和原文件下载，并显示缺失能力及安装建议。
+
+COM 与 LibreOffice 都必须在 renderer worker 子进程中运行，不能在 FastAPI event loop 里直接调用。每个任务必须有：最大文件大小、最大页数、最大渲染时间、临时目录、进程树清理、失败分类和日志关联 ID。绝不运行宏，绝不执行文件内脚本，绝不自动访问外部 URL。
+
+### 7.6 前端交互要求
+
+文件面板改为“预览模式选择器”，不要再用一条模糊的“文本预览”文案：
+
+- 默认打开 `native_render` / `converted_render` 的页面预览；
+- 提供“内容/文字”标签，用于搜索、复制和辅助无障碍；
+- 提供“原文件下载”按钮；
+- 顶部显示“PowerPoint 原生渲染”或“LibreOffice 转换渲染”，若有差异显示黄色提示；
+- 页码、缩略图、缩放、适应宽度、上一页/下一页必须支持；
+- PPT 的动画、音频、视频、宏、外链等静态预览不支持时，明确列为 warning；
+- 渲染失败显示失败原因、重试、下载原文件，不回退成“格式已被简化但看起来像正常预览”的单一文本；
+- 预览加载期间显示页面骨架和进度，不阻塞聊天输入。
+
+### 7.7 缓存、隔离与安全
+
+缓存键至少包含 `sha256(file) + renderer + renderer_version + render_options`。原文件不变时直接复用页面产物；渲染器升级、字体包变化或参数变化时自动失效。缓存应放在项目工作区之外的受控目录，设置总容量和 TTL，清理时只删除缓存，不删除用户原文件。
+
+所有路径必须继续经过 `resolve_inside`；禁止通过 `path` 读取工作区外文件。预览资源必须带项目鉴权，不能猜 URL。Office/HTML/PDF 内的脚本、宏、外链、表单提交和自动下载全部禁用；HTML 用独立 origin 或最严格的 sandbox；SVG 需要清洗脚本和外部引用后才可内联。压缩包先做解压炸弹检查，不自动解压到工作区。
+
+### 7.8 开发拆分（交给 Claude 按顺序执行）
+
+#### Phase A：能力探测与数据契约
+
+- 增加 `PreviewResult`、`RendererCapability`、失败分类和 API schema；
+- 将现有 Office 文本抽取改名为 `structured_preview`，保留搜索能力；
+- 前端先支持四种 mode，不再把所有二进制都显示成同一个文本提示；
+- 加入“原文件下载”和“转换器/保真度”字段。
+
+#### Phase B：PDF/图片/PPTX 视觉预览
+
+- 接入 PDF.js 页面渲染和缩略图；
+- 接入 LibreOffice headless 的 PPTX → PDF；若安装 Office，再接 COM 原生导出；
+- 记录页数、页面尺寸、渲染器、字体/动画 warning；
+- 用现有 14 页 `北邮国美调研报告.pptx` 做真实回归：页面数量必须为 14，不能只验证文字存在。
+
+#### Phase C：DOCX/XLSX 视觉预览
+
+- DOCX 覆盖页眉页脚、分页、表格、图片、页边距和字体；
+- XLSX 覆盖多工作表、合并单元格、冻结窗格、公式结果、条件格式、图表和打印区域；
+- 结构化表格视图作为辅助，不代替页面预览。
+
+#### Phase D：HTML、旧格式和发布门禁
+
+- HTML 预览资源打包并隔离；
+- 增加 DOC/XLS/PPT、ODS、SVG、ZIP 的能力说明；
+- CI 在 Windows runner 检查渲染器可用性；没有渲染器时测试必须验证安全降级，不得假绿；
+- 将渲染视觉回归加入 release baseline。
+
+### 7.9 必须补齐的测试与验收标准
+
+测试夹具不能只造一张“有一句标题”的 PPT。至少建立以下样本：16:9 和 4:3、主题和母版、不同字体、背景图、透明形状、文本框自动换行、表格、图片裁剪、折线/柱状图、组合形状、备注、超长文本和中文字符。
+
+验收条件：
+
+1. PPTX 页面数、宽高比和页面顺序与 PowerPoint 导出结果一致；
+2. 页面视觉回归允许的差异有明确阈值，关键文字、图片、表格和图表不能缺失；
+3. 原文件 SHA-256 在预览前后不变，预览过程不改工作区产物；
+4. Office/HTML 内的宏、脚本、外链不会执行；
+5. 渲染器不存在、文件损坏、超时、超大文件、字体缺失时均返回结构化失败并保留下载；
+6. 前端不再把“文本与版式已简化”当作默认成功状态；成功必须有真实页面，失败必须可解释；
+7. API、前端、桌面端和 Windows renderer worker 测试全部纳入 release gate。
+
+### 7.10 给 Claude 的直接执行清单
+
+请按 Phase A → B → C → D 实施，不要先继续扩展 `python-pptx` HTML 重建。每个阶段提交前必须提供：改动文件清单、运行命令、通过/失败测试数量、渲染器探测结果、示例产物页面截图或 PDF、已知保真度差异和回退行为。最终交付必须能回答四个问题：当前文件用什么渲染器预览、预览是否真实原版式、哪些效果不支持、用户如何拿到未修改的原文件。

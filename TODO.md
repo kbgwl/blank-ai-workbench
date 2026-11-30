@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **T-V6-02：产物预览 Phase A（能力探测与数据契约）** — **READY_FOR_QA**
+  - 范围：`PreviewResult`/`RendererCapability` 契约、`/file` 返回
+    `preview_result`、Office 改为 `structured_preview`、PDF/SVG/未知二进制
+    `download_only`、原文件下载、前端四模式分流、渲染器能力接口。
+  - 验证：预览/文件/项目相关 **114 passed**；前端 **503 passed**、tsc/lint/build 通过。
+  - 未做：Phase B/C/D 页面渲染；本机无 LibreOffice/Office COM，暂无页面截图。
+  - 交接单：`ops/HANDOFFS/T-V6-02-claude.md`
 - [ ] **T-V6-01：Phase 0 基线 + 完全访问最小放开** — **READY_FOR_QA**
   - 范围：Phase 0 版本/前端/CLI/桌面端/API 健康检查；bypass 下纯装依赖自动执行，
     复合命令按最危险动作归类；删除/push/部署/迁移/不可逆/越界仍确认；同步权限文案。
