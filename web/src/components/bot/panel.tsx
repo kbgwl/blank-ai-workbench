@@ -16,7 +16,6 @@ import {
   type FileContent,
   type TreeEntry,
 } from "../projects/api";
-import { artifactsExport, groupArtifacts } from "./artifacts";
 import { FilePreview } from "./file-preview";
 import { previewExpiry, previewHeadline, previewIsolation } from "./preview-copy";
 import { fetchPreview, startPreview, stopPreview, type PreviewState } from "./preview-api";
@@ -134,7 +133,6 @@ export function TaskPanel(props: TaskPanelProps) {
   ]);
   const [activeTabId, setActiveTabId] = useState("artifacts");
   const [selectedArtifact, setSelectedArtifact] = useState("");
-  const [artifactQuery, setArtifactQuery] = useState("");
   const [copiedPath, setCopiedPath] = useState("");
   /** 当前项目活动工作区的真实绝对路径。复制产物路径时用它拼完整路径。 */
   const [workspaceRoot, setWorkspaceRoot] = useState("");
@@ -393,19 +391,6 @@ export function TaskPanel(props: TaskPanelProps) {
     setCopiedPath(path);
     window.setTimeout(() => setCopiedPath((current) => (current === path ? "" : current)), 1600);
   };
-  const downloadArtifacts = (format: "json" | "markdown"): void => {
-    if (!artifacts.length) return;
-    const text = artifactsExport(artifacts, format);
-    const blob = new Blob([text], {
-      type: format === "json" ? "application/json;charset=utf-8" : "text/markdown;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `artifacts-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.${format === "json" ? "json" : "md"}`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
   const beginPreview = (): void => {
     if (!props.projectId) return;
     setPreviewBusy(true);
@@ -440,7 +425,6 @@ export function TaskPanel(props: TaskPanelProps) {
       change.diff.startsWith("diff --git") ||
       DELIVERABLE_SUFFIX.test(change.path),
   );
-  const artifactGroups = groupArtifacts(artifacts, artifactQuery);
   // 默认显示第一个产物；用户点过哪个就一直显示哪个，不在列表里时自动回到第一个。
   const activeArtifact =
     artifacts.find((item) => item.path === selectedArtifact)?.path ?? artifacts[0]?.path ?? "";
@@ -658,35 +642,6 @@ export function TaskPanel(props: TaskPanelProps) {
 
         {activeView === "artifacts" && (
           <div className="flex h-full flex-col rounded-[var(--radius-md)] border border-line bg-surface">
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-              <input
-                type="text"
-                value={artifactQuery}
-                onChange={(event) => setArtifactQuery(event.target.value)}
-                placeholder="搜索产物路径"
-                aria-label="搜索产物路径"
-                className="field min-w-0 flex-1 rounded-md px-2 py-1 text-[12px] outline-none"
-              />
-              <span className="shrink-0 font-mono text-[11px] text-faint">
-                {artifactGroups.reduce((sum, group) => sum + group.items.length, 0)} / {artifacts.length}
-              </span>
-              <button
-                type="button"
-                disabled={!artifacts.length}
-                onClick={() => downloadArtifacts("markdown")}
-                className="rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-muted hover:border-line-strong disabled:opacity-40"
-              >
-                导出 MD
-              </button>
-              <button
-                type="button"
-                disabled={!artifacts.length}
-                onClick={() => downloadArtifacts("json")}
-                className="rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-muted hover:border-line-strong disabled:opacity-40"
-              >
-                JSON
-              </button>
-            </div>
             <div className="flex min-h-0 flex-1 flex-col">
               {artifacts.length === 0 ? (
                 props.loading ? (
@@ -705,19 +660,11 @@ export function TaskPanel(props: TaskPanelProps) {
                     body="任务生成或新写入的文件会出现在这里。"
                   />
                 )
-              ) : artifactGroups.length === 0 ? (
-                <RailEmpty
-                  compact
-                  fill
-                  icon={<RailIcon d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />}
-                  title="没有匹配的产物"
-                  body={`没有路径包含「${artifactQuery.trim()}」；清空搜索可看全部 ${artifacts.length} 个。`}
-                />
               ) : (
                 <>
-                  {/* 多个产物在这里横排选择；窄面板可以横向滚动，不会挤到看不见。 */}
+                  {/* 多个产物横排：点哪个就选中并复制它的绝对路径；窄面板可横向滚动。 */}
                   <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-line/70 px-2 py-2">
-                    {artifactGroups.flatMap((group) => group.items).map((change) => {
+                    {artifacts.map((change) => {
                       const active = change.path === activeArtifact;
                       const name = change.path.split("/").pop() || change.path;
                       return (
@@ -727,31 +674,19 @@ export function TaskPanel(props: TaskPanelProps) {
                           onClick={() => {
                             setSelectedArtifact(change.path);
                             loadFile(change.path);
+                            copyArtifactPath(change.path);
                           }}
-                          title={change.path}
+                          title={`选中并复制绝对路径：${change.path}`}
                           className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[11px] transition-colors ${
                             active
                               ? "border-brand/60 bg-brand/[0.08] text-brand"
                               : "border-line bg-surface text-muted hover:border-line-strong hover:text-text"
                           }`}
                         >
-                          {name}
+                          {copiedPath === change.path ? "已复制" : name}
                         </button>
                       );
                     })}
-                  </div>
-                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line/60 px-3 py-1.5">
-                    <span className="min-w-0 truncate font-mono text-[10px] text-faint" title={activeArtifact}>
-                      {activeArtifact}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!activeArtifact}
-                      onClick={() => copyArtifactPath(activeArtifact)}
-                      className="shrink-0 rounded border border-line bg-surface px-2 py-0.5 text-[10px] text-muted hover:border-line-strong disabled:opacity-40"
-                    >
-                      {copiedPath === activeArtifact ? "已复制路径" : "复制路径"}
-                    </button>
                   </div>
                   <div className="min-h-0 flex-1 overflow-hidden">
                     {!activeArtifact ? (
