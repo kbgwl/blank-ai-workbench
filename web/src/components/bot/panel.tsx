@@ -101,18 +101,6 @@ function changesFromSteps(steps: BotStep[]): ChangeItem[] {
     }, []);
 }
 
-function statusOf(status: string, running: boolean): { label: string; badge: string; dot: string } {
-  if (status === "approval_expired") return { label: "审批已过期", badge: "bg-warn/[0.12] text-warn", dot: "bg-warn" };
-  if (status === "waiting_approval") return { label: "等你批准", badge: "bg-warn/[0.12] text-warn", dot: "bg-warn" };
-  if (status === "paused") return { label: "已暂停", badge: "bg-warn/[0.12] text-warn", dot: "bg-warn" };
-  if (status === "interrupted") return { label: "已中断", badge: "bg-warn/[0.12] text-warn", dot: "bg-warn" };
-  if (running) return { label: "进行中", badge: "bg-brand/[0.1] text-brand", dot: "bg-brand" };
-  if (status === "failed" || status === "cancelled") {
-    return { label: status === "failed" ? "失败" : "已停止", badge: "bg-danger/[0.1] text-danger", dot: "bg-danger" };
-  }
-  return { label: "完成", badge: "bg-accent/[0.1] text-accent", dot: "bg-accent" };
-}
-
 export type TaskPanelProps = {
   title: string;
   status: string;
@@ -175,7 +163,6 @@ export function TaskPanel(props: TaskPanelProps) {
   const [fileContents, setFileContents] = useState<Record<string, FileContent>>({});
   const [fileImages, setFileImages] = useState<Record<string, string>>({});
   const [fileLoadingPath, setFileLoadingPath] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   const savedWidth = useRef("");
   const fileImagesRef = useRef<Record<string, string>>({});
@@ -383,17 +370,6 @@ export function TaskPanel(props: TaskPanelProps) {
     setOpenTabs(next);
     if (activeTabId === id) setActiveTabId(next[Math.min(index, next.length - 1)]?.id ?? "");
   };
-  const shareActive = (): void => {
-    // 只复制文件路径：产物视图复制当前选中的产物，文件视图复制当前文件。
-    // 以前没有文件路径时退回标题，标题就是用户指令——复制出来自然不是路径。
-    const target = activeView === "artifacts" ? activeArtifact : activeTab?.path ?? "";
-    if (!target) return;
-    void copyArtifactPath(target).then((ok) => {
-      if (!ok) return;
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    });
-  };
   const resolveAbsolutePath = async (path: string): Promise<string> => {
     let root = workspaceRoot;
     if (!root && props.projectId) {
@@ -469,7 +445,6 @@ export function TaskPanel(props: TaskPanelProps) {
     // 只按路径变化触发加载；loadFile 内部有缓存判断。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeArtifact]);
-  const status = statusOf(props.status, props.running);
   const viewCounts: Record<ResultView, number> = {
     artifacts: artifacts.length,
     files: treeEntries.length,
@@ -507,13 +482,7 @@ export function TaskPanel(props: TaskPanelProps) {
       )}
 
       <div className="relative flex h-12 shrink-0 items-center gap-2 border-b border-line/70 bg-transparent px-3">
-        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} className="size-3.5" aria-hidden>
-            <path d="m12 3 8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4" />
-          </svg>
-        </span>
-
-        <div className="ml-2 flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-surface-2/70 p-0.5">
+        <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-surface-2/70 p-0.5">
           {(["artifacts", "files"] as ResultView[]).map((view) => {
             const active = activeView === view;
             return (
@@ -593,32 +562,6 @@ export function TaskPanel(props: TaskPanelProps) {
         </div>
       )}
 
-      {/* 「改动」视图直接从文件条开始：标题/搜索/范围/证据/活动这一整块已去掉，
-          只保留顶部四个视图切换。其他视图仍需要标签标题、状态与复制路径。 */}
-      {activeView !== "changes" && (
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line/70 bg-transparent px-3">
-          <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-text" title={activeTab?.path || activeTab?.label || "结果"}>
-            {activeTab?.label || "结果"}
-          </span>
-          {activeTab?.path && (
-            <span className="hidden min-w-0 max-w-[240px] truncate font-mono text-[10px] text-faint sm:block" title={activeTab.path}>
-              {activeTab.path}
-            </span>
-          )}
-          <span className={`hidden rounded-full px-2 py-0.5 text-[10px] font-medium sm:inline-flex ${status.badge}`}>{status.label}</span>
-          <button
-            type="button"
-            onClick={shareActive}
-            title={copied ? "已复制" : "复制当前路径"}
-            className="grid size-7 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-surface-hover hover:text-text"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="size-3.5" aria-hidden>
-              {copied ? <path d="m5 13 4 4L19 7" /> : <path d="M9 9h10v10H9zM5 15V5h10" />}
-            </svg>
-          </button>
-        </div>
-      )}
-
       <div className={activeView === "file" ? "min-h-0 flex-1 overflow-hidden" : "min-h-0 flex-1 overflow-hidden px-3 pb-3 pt-2"}>
         {activeView === "changes" && (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -694,31 +637,40 @@ export function TaskPanel(props: TaskPanelProps) {
                 )
               ) : (
                 <>
-                  {/* 多个产物横排：点哪个就选中并复制它的绝对路径；窄面板可横向滚动。 */}
-                  <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-line/70 px-2 py-2">
-                    {artifacts.map((change) => {
-                      const active = change.path === activeArtifact;
-                      const name = change.path.split("/").pop() || change.path;
-                      return (
-                        <button
-                          key={change.path}
-                          type="button"
-                          onClick={() => {
-                            setSelectedArtifact(change.path);
-                            loadFile(change.path);
-                            void copyArtifactPath(change.path);
-                          }}
-                          title={`选中并复制绝对路径：${change.path}`}
-                          className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[11px] transition-colors ${
-                            active
-                              ? "border-brand/60 bg-brand/[0.08] text-brand"
-                              : "border-line bg-surface text-muted hover:border-line-strong hover:text-text"
-                          }`}
-                        >
-                          {copiedPath === change.path ? "已复制" : name}
-                        </button>
-                      );
-                    })}
+                  {/* 多个产物横排；复制按钮就在这一行，复制当前选中的绝对路径。 */}
+                  <div className="flex shrink-0 items-center gap-1.5 border-b border-line/70 px-2 py-2">
+                    <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+                      {artifacts.map((change) => {
+                        const active = change.path === activeArtifact;
+                        const name = change.path.split("/").pop() || change.path;
+                        return (
+                          <button
+                            key={change.path}
+                            type="button"
+                            onClick={() => {
+                              setSelectedArtifact(change.path);
+                              loadFile(change.path);
+                            }}
+                            title={change.path}
+                            className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[11px] transition-colors ${
+                              active
+                                ? "border-brand/60 bg-brand/[0.08] text-brand"
+                                : "border-line bg-surface text-muted hover:border-line-strong hover:text-text"
+                            }`}
+                          >
+                            {name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!activeArtifact}
+                      onClick={() => void copyArtifactPath(activeArtifact)}
+                      className="shrink-0 rounded-md border border-line bg-surface px-2 py-1 text-[10px] text-muted transition-colors hover:border-line-strong hover:text-text disabled:opacity-40"
+                    >
+                      {copiedPath === activeArtifact ? "已复制" : "复制路径"}
+                    </button>
                   </div>
                   <div className="min-h-0 flex-1 overflow-hidden">
                     {!activeArtifact ? (
