@@ -1,48 +1,97 @@
 "use client";
 
-import type { FileContent } from "../projects/api";
+import type { FileContent, PreviewResult } from "../projects/api";
 import { MarkdownView } from "./markdown-view";
 import { delimiterFor, formatJson, parseDelimited, previewKind } from "./preview";
+import {
+  isDownloadOnly,
+  isVisualPreview,
+  previewHeadline,
+  previewRendererLabel,
+  previewWarningMessages,
+} from "./preview-result";
 
 type FilePreviewProps = {
   path: string;
   content: FileContent;
   files?: readonly string[];
   onFileClick?: (path: string) => void;
+  /** 下载未修改的原文件；拿不到项目上下文时不传，按钮自动隐藏。 */
+  onDownload?: () => void;
+  /** 下载失败时由面板传入；空串表示没有错误。 */
+  downloadError?: string;
 };
 
 /**
  * 文件预览：按扩展名选渲染器。
  *
+ * v6 起先看后端给的 `preview_result`：它说这份文件是原生渲染、转换渲染、
+ * 结构化内容还是只能下载。结构化预览必须显示“版式有限”，不能把文本抽取
+ * 伪装成原版式；渲染器缺失时只给下载入口，不编一个看起来正常的假预览。
+ *
  * HTML 只用最严格的 sandbox（`sandbox=""`）：脚本不执行、表单不能提交、不能访问
  * 父页面存储。这是刻意的——产物是模型写的，预览区不该替它执行代码。相对路径的
  * CSS/JS/图片也不会加载（srcDoc 没有文档基地址），需要完整页面时走多文件应用预览。
  */
-export function FilePreview({ path, content, files, onFileClick }: FilePreviewProps) {
-  // docx 版式预览：后端按原文档的字号/字体/对齐/表格生成 HTML。
-  // iframe 仍然是最严格的 sandbox：不执行脚本、不加载外部资源。
-  if (content.html) {
+export function FilePreview({ path, content, files, onFileClick, onDownload, downloadError }: FilePreviewProps) {
+  const result = content.preview_result;
+  const header = result ? <PreviewBar result={result} onDownload={onDownload} downloadError={downloadError} /> : null;
+
+  if (result && isDownloadOnly(result)) {
     return (
-      <iframe
-        title={`预览 ${path}`}
-        sandbox=""
-        referrerPolicy="no-referrer"
-        srcDoc={content.html}
-        className="h-full w-full border-0 bg-white"
-      />
-    );
-  }
-  if (content.binary) {
-    return (
-      <div className="grid h-full place-items-center bg-transparent px-4 text-center">
-        <p className="text-[11px] leading-relaxed text-faint">二进制文件，无法在结果区预览。</p>
+      <div className="flex h-full flex-col bg-transparent">
+        {header}
+        <DownloadBody onDownload={onDownload} reason="当前没有可用的页面渲染器。" />
       </div>
     );
   }
+
+  if (result && isVisualPreview(result)) {
+    // Phase A 只交付契约：页面资源（PDF/PNG）由 Phase B 接入。已有页数时如实报数，
+    // 没有就说明渲染尚未完成，绝不拿结构化文字冒充页面。
+    const pages = result.pages?.length ?? 0;
+    return (
+      <div className="flex h-full flex-col bg-transparent">
+        {header}
+        <DownloadBody
+          onDownload={onDownload}
+          reason={pages > 0 ? `已生成 ${pages} 页页面资源，浏览器页面查看器将在 Phase B 接入。` : "页面渲染器尚未接入。"}
+        />
+      </div>
+    );
+  }
+
+  if (content.html) {
+    return (
+      <div className="flex h-full flex-col bg-transparent">
+        {header}
+        <iframe
+          title={`预览 ${path}`}
+          sandbox=""
+          referrerPolicy="no-referrer"
+          srcDoc={content.html}
+          className="min-h-0 flex-1 border-0 bg-white"
+        />
+      </div>
+    );
+  }
+
+  if (content.binary) {
+    return (
+      <div className="flex h-full flex-col bg-transparent">
+        {header}
+        <DownloadBody onDownload={onDownload} reason="二进制文件，当前没有可用的页面渲染器。" />
+      </div>
+    );
+  }
+
   if (!content.content) {
     return (
-      <div className="grid h-full place-items-center bg-transparent px-4 text-center">
-        <p className="text-[11px] leading-relaxed text-faint">空文件，没有可预览的内容。</p>
+      <div className="flex h-full flex-col bg-transparent">
+        {header}
+        <div className="grid min-h-0 flex-1 place-items-center bg-transparent px-4 text-center">
+          <p className="text-[11px] leading-relaxed text-faint">空文件，没有可预览的内容。</p>
+        </div>
       </div>
     );
   }
@@ -50,17 +99,80 @@ export function FilePreview({ path, content, files, onFileClick }: FilePreviewPr
   const kind = previewKind(path);
   return (
     <div className="flex h-full flex-col bg-transparent">
-      {content.preview === "office" && (
+      {header}
+      {content.preview === "office" && !result && (
         <div className="shrink-0 border-b border-line bg-surface-2 px-3 py-2 text-[11px] leading-relaxed text-faint">
           {content.message || "文档文本预览：样式与图表已简化。"}
         </div>
       )}
-      {content.truncated && content.preview !== "office" && (
+      {content.truncated && content.preview !== "office" && !result && (
         <div className="shrink-0 border-b border-line bg-surface-2 px-3 py-2 text-[11px] leading-relaxed text-faint">
           文件较大，预览仅显示前一部分；完整内容请用只读工具读取。
         </div>
       )}
       <div className="min-h-0 flex-1">{renderBody(kind, path, content.content, files, onFileClick)}</div>
+    </div>
+  );
+}
+
+function PreviewBar({
+  result,
+  onDownload,
+  downloadError,
+}: {
+  result: PreviewResult;
+  onDownload?: () => void;
+  downloadError?: string;
+}) {
+  const renderer = previewRendererLabel(result);
+  const warnings = previewWarningMessages(result);
+  return (
+    <div className="shrink-0 border-b border-line bg-surface-2/70">
+      <div className="flex items-center gap-2 px-3 py-1.5 text-[11px]">
+        <span className="font-medium text-muted">{previewHeadline(result)}</span>
+        {renderer && <span className="truncate text-faint">{renderer}</span>}
+        {onDownload && (
+          <button
+            type="button"
+            onClick={onDownload}
+            className="ml-auto shrink-0 rounded-md border border-line px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-strong hover:text-text"
+          >
+            下载原文件
+          </button>
+        )}
+      </div>
+      {warnings.length > 0 && (
+        <ul className="space-y-0.5 border-t border-line/60 px-3 py-1.5 text-[11px] leading-relaxed text-warn">
+          {warnings.map((message, index) => (
+            <li key={`${index}-${message}`}>{message}</li>
+          ))}
+        </ul>
+      )}
+      {downloadError && (
+        <p className="border-t border-line/60 bg-danger/[0.05] px-3 py-1.5 text-[11px] leading-relaxed text-danger">
+          下载失败：{downloadError}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function DownloadBody({ onDownload, reason }: { onDownload?: () => void; reason: string }) {
+  return (
+    <div className="grid min-h-0 flex-1 place-items-center bg-transparent px-4 text-center">
+      <div>
+        <p className="text-[12px] leading-relaxed text-muted">{reason}</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-faint">原文件未被修改；下载后可用本地应用查看完整版式。</p>
+        {onDownload && (
+          <button
+            type="button"
+            onClick={onDownload}
+            className="mt-3 rounded-md border border-line px-2.5 py-1 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-text"
+          >
+            下载原文件
+          </button>
+        )}
+      </div>
     </div>
   );
 }

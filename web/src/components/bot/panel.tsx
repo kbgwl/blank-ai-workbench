@@ -29,7 +29,8 @@ const PANEL_WIDTH_MIN = 320;
 const PANEL_WIDTH_MAX = 900;
 
 function isImagePath(path: string): boolean {
-  return /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)$/i.test(path);
+  // SVG 是活动内容：未清洗前不内联，走 FilePreview 的 download_only 分支。
+  return /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i.test(path);
 }
 
 function clampPanelWidth(width: number): number {
@@ -163,6 +164,7 @@ export function TaskPanel(props: TaskPanelProps) {
   const [fileContents, setFileContents] = useState<Record<string, FileContent>>({});
   const [fileImages, setFileImages] = useState<Record<string, string>>({});
   const [fileLoadingPath, setFileLoadingPath] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<{ path: string; message: string } | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const savedWidth = useRef("");
   const fileImagesRef = useRef<Record<string, string>>({});
@@ -355,6 +357,25 @@ export function TaskPanel(props: TaskPanelProps) {
       .then((content) => setFileContents((current) => ({ ...current, [path]: content })))
       .catch(() => undefined)
       .finally(() => setFileLoadingPath((current) => (current === path ? null : current)));
+  };
+  /** 下载未修改的原文件：走带鉴权的 raw 接口，不把 token 塞进 href。 */
+  const downloadOriginal = (path: string): void => {
+    if (!props.projectId) return;
+    setDownloadError(null);
+    void fetchFileRaw(props.projectId, path)
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = path.split("/").pop() || "download";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      })
+      .catch((error: unknown) => {
+        setDownloadError({ path, message: errorMessage(error) || "原文件下载失败" });
+      });
   };
   const openFileTab = (path: string, label?: string): void => {
     if (!props.projectId) return;
@@ -682,14 +703,32 @@ export function TaskPanel(props: TaskPanelProps) {
                         <div className="mx-auto size-7 animate-spin rounded-full border-2 border-line border-t-brand" />
                       </div>
                     ) : fileImages[activeArtifact] ? (
-                      <div className="h-full overflow-auto p-3">
-                        {/* 预览的是接口现取的 blob URL，next/image 无法优化也不该缓存。 */}
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={fileImages[activeArtifact]}
-                          alt={activeArtifact}
-                          className="mx-auto max-w-full"
-                        />
+                      <div className="flex h-full flex-col">
+                        <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface-2/70 px-3 py-1.5 text-[11px]">
+                          <span className="font-medium text-muted">原生渲染 · 原版式</span>
+                          <span className="text-faint">原图预览</span>
+                          <button
+                            type="button"
+                            onClick={() => downloadOriginal(activeArtifact)}
+                            className="ml-auto shrink-0 rounded-md border border-line px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-strong hover:text-text"
+                          >
+                            下载原文件
+                          </button>
+                        </div>
+                        {downloadError?.path === activeArtifact && (
+                          <p className="shrink-0 border-b border-line bg-danger/[0.05] px-3 py-1.5 text-[11px] text-danger">
+                            下载失败：{downloadError.message}
+                          </p>
+                        )}
+                        <div className="min-h-0 flex-1 overflow-auto p-3">
+                          {/* 预览的是接口现取的 blob URL，next/image 无法优化也不该缓存。 */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={fileImages[activeArtifact]}
+                            alt={activeArtifact}
+                            className="mx-auto max-w-full"
+                          />
+                        </div>
                       </div>
                     ) : fileContents[activeArtifact] ? (
                       <FilePreview
@@ -700,6 +739,8 @@ export function TaskPanel(props: TaskPanelProps) {
                           setSelectedArtifact(path);
                           loadFile(path);
                         }}
+                        onDownload={() => downloadOriginal(activeArtifact)}
+                        downloadError={downloadError?.path === activeArtifact ? downloadError.message : ""}
                       />
                     ) : (
                       <div className="grid h-full place-items-center px-4 text-center text-[11px] text-faint">

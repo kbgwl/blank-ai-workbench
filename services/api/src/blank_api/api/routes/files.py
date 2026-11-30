@@ -1,5 +1,7 @@
 import asyncio
 import mimetypes
+from dataclasses import asdict
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import FileResponse
@@ -38,54 +40,58 @@ async def get_tree(
     return {"root": mask_path(root), "path": path, "entries": [vars(e) for e in entries]}
 
 
+@router.get("/artifact-preview/capabilities")
+async def get_preview_capabilities(db: DbSession, project_id: str) -> dict:
+    """当前机器可用的预览渲染器。缺什么就说缺什么，不假装能渲染。"""
+    await _workspace_root(db, project_id)
+    from blank_api.services.artifact_preview import renderer_capabilities
+
+    return {"renderers": [asdict(item) for item in renderer_capabilities()]}
+
+
 @router.get("/file")
 async def get_file(db: DbSession, project_id: str, path: str = Query(min_length=1)) -> dict:
     root = await _workspace_root(db, project_id)
-    # 读文件与 office 抽取都是同步 IO/CPU：放进线程，别让一份大文档或一次慢盘
+    # 读文件与预览构建都是同步 IO/CPU：放进线程，别让一份大文档或一次慢盘
     # 把整个事件循环卡住（真机：点开 docx 后所有接口一起转圈）。
     data = await asyncio.to_thread(read_text_file, root, path)
-    # Office 产物：文本层抽出来给结果面板看。抽不出来就保持原来的
-    # 「二进制文件」回执，不把一次失败的预览伪装成空文件。
-    if data.get("binary"):
-        from blank_api.services.office_preview import extract_office, is_office
+    download_url = f"/api/v1/projects/{quote(project_id)}/file/raw?path={quote(path)}"
+    from blank_api.services.artifact_preview import build_preview_result, download_only_preview
 
-        if is_office(path):
-            try:
-                preview = await asyncio.wait_for(
-                    asyncio.to_thread(
-                        lambda: extract_office(resolve_inside(root, path))
-                    ),
-                    timeout=10,
-                )
-            except Exception:  # noqa: BLE001 - 预览超时/坏文件都退回归档回执
-                preview = {"text": "", "truncated": False, "summary": ""}
-            if preview["text"]:
-                payload = {
-                    **data,
-                    "binary": False,
-                    "truncated": preview["truncated"],
-                    "content": preview["text"],
-                    "preview": "office",
-                    "message": f"{preview['summary']}；文本预览，样式与图表已简化",
-                }
-                # Word 预览尽量还原字号/字体/对齐/表格；失败则保留文本预览。
-                if str(path).lower().endswith(".docx"):
-                    try:
-                        from blank_api.services.office_preview import extract_docx_html
+    try:
+        built = await asyncio.wait_for(
+            asyncio.to_thread(
+                build_preview_result,
+                root,
+                path,
+                data,
+                download_url=download_url,
+            ),
+            timeout=15,
+        )
+    except Exception:  # noqa: BLE001 - 预览超时/坏文件都退回到下载入口
+        built = await asyncio.to_thread(
+            download_only_preview,
+            root,
+            path,
+            download_url=download_url,
+            code="preview_timeout",
+            message="预览构建超时或失败；请下载原文件查看，原文件未被修改。",
+        )
 
-                        rendered = await asyncio.wait_for(
-                            asyncio.to_thread(
-                                lambda: extract_docx_html(resolve_inside(root, path))
-                            ),
-                            timeout=10,
-                        )
-                        if rendered:
-                            payload["html"] = rendered
-                            payload["message"] = f"{preview['summary']}；按原文档版式预览"
-                    except Exception:  # noqa: BLE001 - 版式渲染失败不挡住文本预览
-                        pass
-                return payload
-    return data
+    payload = {**data, "preview_result": built.result.to_dict()}
+    if built.content:
+        payload["binary"] = False
+        payload["truncated"] = built.truncated
+        payload["content"] = built.content
+        if built.legacy_preview:
+            payload["preview"] = built.legacy_preview
+        if built.html:
+            payload["html"] = built.html
+            payload["message"] = f"{built.summary}；内容预览，版式未完全还原"
+        else:
+            payload["message"] = f"{built.summary}；内容预览，版式未还原"
+    return payload
 
 
 @router.get("/file/raw")

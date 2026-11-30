@@ -323,8 +323,13 @@ def extract_docx_html(path: Path | str) -> str:
 _EXTRACTORS = {".docx": _docx, ".xlsx": _xlsx, ".pptx": _pptx}
 
 
-def extract_office(path: Path | str) -> dict:
-    """抽取 Office 文件的文本预览。返回空 text 表示这份文件抽不出来。"""
+def extract_structured_preview(path: Path | str) -> dict:
+    """抽取 Office 文件的结构化内容预览。返回空 text 表示这份文件抽不出来。
+
+    v6 起这个名字才是准确口径：它产出的是段落/表格/工作表/幻灯片文字，不是
+    原版式渲染。调用方必须把它标成 ``structured_preview``，不能声称“按原文档
+    版式预览”；页面渲染由 ``artifact_preview`` 的渲染器链负责。
+    """
     target = Path(path)
     extractor = _EXTRACTORS.get(target.suffix.lower())
     if extractor is None:
@@ -335,3 +340,7 @@ def extract_office(path: Path | str) -> dict:
         return {"text": "", "truncated": False, "summary": ""}
     text, truncated = _clip(parts)
     return {"text": text, "truncated": truncated, "summary": summary}
+
+
+# 旧名保留给现有调用方；新代码请用 extract_structured_preview。
+extract_office = extract_structured_preview

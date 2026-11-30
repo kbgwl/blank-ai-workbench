@@ -27,6 +27,38 @@ export type TreeResponse = {
   entries: TreeEntry[];
 };
 
+/** v6 预览模式：原生页面 / 转换后的页面 / 结构化内容 / 仅下载。 */
+export type PreviewMode = "native_render" | "converted_render" | "structured_preview" | "download_only";
+export type PreviewFidelity = "exact" | "high" | "limited";
+
+export type PreviewWarning = {
+  code: string;
+  message: string;
+};
+
+export type PreviewPage = {
+  index: number;
+  width: number;
+  height: number;
+  asset_url: string;
+  thumbnail_url: string;
+};
+
+export type PreviewResult = {
+  file_name: string;
+  mime: string;
+  size: number;
+  sha256: string;
+  mode: PreviewMode;
+  renderer: string;
+  renderer_version: string;
+  fidelity: PreviewFidelity;
+  original_download_url: string;
+  pages: PreviewPage[];
+  warnings: PreviewWarning[];
+  content_format: string;
+};
+
 export type FileContent = {
   path: string;
   size: number;
@@ -39,6 +71,8 @@ export type FileContent = {
   preview?: string;
   /** docx 的版式预览 HTML（字号、对齐、表格按原文档还原）。 */
   html?: string;
+  /** v6 结构化预览契约；缺省表示旧后端，前端退回扩展名推断。 */
+  preview_result?: PreviewResult;
 };
 
 export { ApiError, errorMessage, errorCode };
