@@ -1,3 +1,4 @@
+import asyncio
 import mimetypes
 
 from fastapi import APIRouter, Depends, Query
@@ -40,14 +41,24 @@ async def get_tree(
 @router.get("/file")
 async def get_file(db: DbSession, project_id: str, path: str = Query(min_length=1)) -> dict:
     root = await _workspace_root(db, project_id)
-    data = read_text_file(root, path)
+    # 读文件与 office 抽取都是同步 IO/CPU：放进线程，别让一份大文档或一次慢盘
+    # 把整个事件循环卡住（真机：点开 docx 后所有接口一起转圈）。
+    data = await asyncio.to_thread(read_text_file, root, path)
     # Office 产物：文本层抽出来给结果面板看。抽不出来就保持原来的
     # 「二进制文件」回执，不把一次失败的预览伪装成空文件。
     if data.get("binary"):
         from blank_api.services.office_preview import extract_office, is_office
 
         if is_office(path):
-            preview = extract_office(resolve_inside(root, path))
+            try:
+                preview = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        lambda: extract_office(resolve_inside(root, path))
+                    ),
+                    timeout=10,
+                )
+            except Exception:  # noqa: BLE001 - 预览超时/坏文件都退回归档回执
+                preview = {"text": "", "truncated": False, "summary": ""}
             if preview["text"]:
                 return {
                     **data,

@@ -116,6 +116,8 @@ export function fetchTree(projectId: string, path = "", depth = 1): Promise<Tree
 export function fetchFile(projectId: string, path: string): Promise<FileContent> {
   return request<FileContent>(`${api}/projects/${projectId}/file?path=${encodeURIComponent(path)}`, {
     cache: "no-store",
+    // 后端抽取文档时若卡住，前端不能永远转圈：15 秒后退回一次可解释的失败。
+    signal: AbortSignal.timeout(15_000),
   });
 }
 

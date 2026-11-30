@@ -10,12 +10,18 @@
   - 「文件」标签在任务状态或本轮改动变化后重新拉取工作区树。
   - 无文本 diff 的产物（docx/xlsx/pptx 等）在「改动」里提供「打开文件预览」；
     产物栏按扩展名纳入办公文档/图片。
+  - 文件预览接口把同步读文件/office 抽取放进线程并加 10 秒上限；前端文件请求
+    15 秒超时。修复「点开 Word 后整个后端转圈」：同步抽取卡住事件循环，连带
+    所有接口超时。
 - 明确未实现：未回填历史任务的 `file_changes` 表；未重启后端加载本修复。
 
 ## 修改内容
 
 - `services/api/src/blank_api/services/tools/office.py`：`_sync_doc_write` 备份 +
   返回变更元数据；新增 `_record_change`；`_doc_write` 落库并回传身份字段。
+- `services/api/src/blank_api/api/routes/files.py`：读文件/office 抽取改用
+  `asyncio.to_thread`，抽取加 10 秒 `wait_for`；超时退回归档回执。
+- `web/src/components/projects/api.ts`：`fetchFile` 加 15 秒 AbortSignal 超时。
 - `services/api/tests/test_office_tools_v1.py`：新增假 session 工厂用例，覆盖
   新建 `created`、覆盖 `modified` + 备份文件存在。
 - `web/src/components/bot/panel.tsx`：文件树刷新依赖任务状态/改动数量；产物
@@ -32,7 +38,10 @@
 | `pnpm -C web test` | **497 passed / 0 failed** | 4.29s |
 | `pnpm -C web exec tsc --noEmit` | **通过** | 无输出 |
 | `pnpm -C web exec eslint panel/change-view/bot-app` | **通过** | 无输出 |
-| 全量后端 | **未跑** | 当前可用内存 2.3GB，避免再次被系统中止 |
+| `pytest test_projects_v02 / office_preview / office_tools` | **19 passed** | 预览线程化后复跑 |
+| 真机接口 | **docx 200 / 291ms，xlsx 200 / 668ms** | 均返回 `preview=office`；随后 `/openapi.json` 仍 200，事件循环未再被卡住 |
+| 经前端 3000 代理 | **200 / 229ms** | 与直连一致 |
+| 全量后端 | **未跑** | 当前可用内存 0.7GB，避免再次被系统中止 |
 
 ## 风险与需要审查的点
 
@@ -40,7 +49,10 @@
   `FileChange` 存在时按路径去重并优先保留有 diff 的记录。
 - `doc_write` 落库失败不把写入判失败：回执带 `change_record_error`，文件已落盘
   这一事实不被否定。
-- 本修复需重启后端才生效（当前 uvicorn 启动时未带 `--reload`）。
+- 本修复需重启后端才生效（当前 uvicorn 启动时未带 `--reload`）；已重启，8000
+  端口现由修复后的进程提供服务。
+- 机器可用内存仅 **0.7GB**；8060 上还有上一轮评测留下的旧后端进程，已卡住但
+  未清理，避免误杀。内存不足时任何预览仍可能变慢。
 - **并发工作区提醒**：提交时 `web/src/components/bot/panel.tsx` / `bot-app.tsx`
   已有其他人未提交的改动（快照回滚、首屏入口、证据缓存等），且
   `services/agent/tools/office.py` 及其单测此前处于未追踪状态。本卡把它们一并
