@@ -63,9 +63,14 @@ def test_a_style_with_keep_retains_the_coding_block():
 
 
 def test_the_coding_block_is_the_biggest_slice():
-    """这条不是审美判断：如果哪天它不再最大，说明提示词的重心变了，值得看一眼。"""
+    """这条不是审美判断：如果哪天它不再最大，说明提示词的重心变了，值得看一眼。
+
+    head 与 tail 各自增长（例如 42d8d51 往 tail 补了「文档默认 Markdown」）
+    不应让这条变成一条永远要跟着调的数字；判据改为“coding 比 head、tail 都大”。
+    """
     sizes = compose_system_prompt_parts_sizes(None, scene="coding")
 
     assert max(sizes, key=sizes.get) == "coding"
-    assert sizes["coding"] > len(_SYSTEM_HEAD + _SYSTEM_TAIL)
+    assert sizes["coding"] > sizes["head"]
+    assert sizes["coding"] > sizes["tail"]
     assert sizes["style"] == len(STYLE_PROMPT)

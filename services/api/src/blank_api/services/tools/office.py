@@ -173,38 +173,9 @@ def _write_xlsx(target: Path, content: Any) -> int:
 
 
 def _write_pptx(target: Path, content: Any) -> int:
-    from pptx import Presentation
+    from blank_api.services.tools.office_pptx import write_pptx
 
-    prs = Presentation()
-    slides_data: list[dict[str, Any]] = []
-    if isinstance(content, list):
-        slides_data = [item if isinstance(item, dict) else {"title": str(item), "bullets": []} for item in content]
-    elif isinstance(content, str):
-        stripped = content.strip()
-        if stripped.startswith("["):
-            parsed = json.loads(stripped)
-            if isinstance(parsed, list):
-                slides_data = [item if isinstance(item, dict) else {"title": str(item), "bullets": []} for item in parsed]
-        if not slides_data:
-            for chunk in stripped.split("\n---\n"):
-                lines = [ln.strip() for ln in chunk.splitlines() if ln.strip()]
-                if lines:
-                    slides_data.append({"title": lines[0].lstrip("# ").strip(), "bullets": lines[1:]})
-
-    layout = prs.slide_layouts[1] if len(prs.slide_layouts) > 1 else prs.slide_layouts[0]
-    for item in slides_data:
-        slide = prs.slides.add_slide(layout)
-        if slide.shapes.title:
-            slide.shapes.title.text = str(item.get("title") or "")
-        bullets = item.get("bullets") or []
-        if len(slide.placeholders) > 1 and bullets:
-            tf = slide.placeholders[1].text_frame
-            tf.text = str(bullets[0])
-            for b in bullets[1:]:
-                p = tf.add_paragraph()
-                p.text = str(b)
-    prs.save(str(target))
-    return len(slides_data)
+    return write_pptx(target, content)
 
 
 def _resolve_write_target(root: Path, rel_path: str) -> Path:
@@ -328,7 +299,7 @@ def office_tools() -> list[ToolDefinition]:
         ),
         ToolDefinition(
             name="doc_write",
-            description="生成或覆盖办公文档（.docx/.xlsx/.pptx）。只在用户明确要求 Word、Excel 或 PPT 时使用；用户没有指定格式时写 Markdown（.md），不要默认生成 Office 文件。docx 传 Markdown 行文本，xlsx 传二维数组或表格行，pptx 传幻灯片数组或以 --- 分隔的 Markdown。",
+            description="生成或覆盖办公文档（.docx/.xlsx/.pptx）。只在用户明确要求 Word、Excel 或 PPT 时使用；用户没有指定格式时写 Markdown（.md），不要默认生成 Office 文件。docx 传 Markdown 行文本，xlsx 传二维数组或表格行。pptx 传幻灯片数组：每页可带 title、subtitle、bullets、cards（{label,value,note}）、table（二维数组）、chart（{type:bar|line|pie,categories,series:[{name,values}]}）、summary（底部结论）、footer；生成器统一按 16:9 的标题/主体/底部总结/页脚层级排版，不需要自己写 python-pptx 脚本。",
             input_schema={
                 "type": "object",
                 "properties": {

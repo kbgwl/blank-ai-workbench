@@ -336,7 +336,7 @@ def test_default_composition_is_byte_identical_to_the_old_prompt() -> None:
     # 它钉的是「默认组合就是 SYSTEM_PROMPT + STYLE_PROMPT，没有别处再拼一遍」。
     assert (
         hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest()
-        == "6c8ff6af3c7857bafbc96543c68f9d1f7742ebadc457176855f5d323bf96314c"
+        == "7432edabd2ccd3992824cd5de8bdfc0d7c3fec325ac5d429a6c6291f97a41808"
     )
     # 空正文的样式与没选样式等价：不能因为选中了一个空文件就把纪律句弄丢。
     assert compose_system_prompt({"name": "x", "prompt": "  ", "keep_coding_instructions": False}) == baseline

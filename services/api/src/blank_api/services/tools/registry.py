@@ -93,6 +93,9 @@ DEFERRED_TOOLS = frozenset(
         "workflow",
         # 监控是"盯住一个还在输出的东西"的专门能力，不是每轮都要用的常驻工具。
         "monitor",
+        # 办公文档读写只在用户明确要 Word/Excel/PPT 时才用；常驻会白背三份 schema。
+        "doc_read",
+        "doc_write",
         # MCP 资源四工具与 Claude 一样 shouldDefer：只有接了服务端、又真想读资源时才出现。
         "list_mcp_resources",
         "read_mcp_resource",
@@ -189,6 +192,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "web_search": ("联网", "上网", "搜索", "查资料", "资料", "网页", "search", "web", "internet"),
     "web_fetch": ("抓取", "上网", "网页", "链接", "抓", "fetch", "url", "http"),
     "memory_search": ("记忆", "历史", "上次", "以前", "memory", "recall"),
+    "doc_read": ("读文档", "读取文档", "文档内容", "word", "excel", "ppt", "docx", "xlsx", "pptx", "pdf", "office"),
+    "doc_write": ("写文档", "生成文档", "做ppt", "做表格", "输出word", "输出excel", "word", "excel", "ppt", "docx", "xlsx", "pptx", "office"),
     "memory_write": ("记住", "记忆", "长期记忆", "别忘", "remember", "memory"),
     "write_notes": ("笔记", "交接", "记录", "notes"),
     "read_notes": ("笔记", "交接", "notes"),
