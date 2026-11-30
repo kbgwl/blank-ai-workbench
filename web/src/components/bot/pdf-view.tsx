@@ -117,8 +117,10 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [page, setPage] = useState(1);
-  const [fitWidth, setFitWidth] = useState(true);
+  const [fitMode, setFitMode] = useState<"width" | "height">("width");
   const [containerWidth, setContainerWidth] = useState(0);
+  const [containerHeight, setContainerHeight] = useState(0);
+  const [thumbsOpen, setThumbsOpen] = useState(true);
   const [error, setError] = useState("");
   const [fullscreen, setFullscreen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -154,6 +156,7 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
     if (!host) return;
     const observer = new ResizeObserver((entries) => {
       setContainerWidth(entries[0]?.contentRect.width ?? 0);
+      setContainerHeight(entries[0]?.contentRect.height ?? 0);
     });
     observer.observe(host);
     return () => observer.disconnect();
@@ -189,8 +192,17 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
       .then((target) => {
         if (cancelled) return;
         const base = target.getViewport({ scale: 1 });
-        const width = containerWidth > 0 ? Math.max(120, containerWidth - 24) : 0;
-        const effective = fitWidth && width > 0 ? width / base.width : 1;
+        const padding = 16;
+        const widthScale =
+          containerWidth > padding ? Math.max(120, containerWidth - padding) / base.width : 0;
+        const heightScale =
+          containerHeight > padding ? Math.max(120, containerHeight - padding) / base.height : 0;
+        const effective =
+          fitMode === "height" && heightScale > 0
+            ? heightScale
+            : widthScale > 0
+              ? widthScale
+              : 1;
         const viewport = target.getViewport({ scale: effective });
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.max(1, Math.floor(viewport.width * dpr));
@@ -218,7 +230,7 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
         // 取消正在渲染的那一页不是错误
       }
     };
-  }, [doc, page, fitWidth, containerWidth]);
+  }, [doc, page, fitMode, containerWidth, containerHeight]);
 
   const go = (next: number) => setPage(Math.min(Math.max(1, next), pageCount || 1));
 
@@ -229,29 +241,46 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
   return (
     <div ref={rootRef} aria-label={`${title} 页面预览`} className="flex h-full min-h-0 flex-col bg-surface">
       <div className="flex min-h-0 flex-1">
-        <aside
-          aria-label="幻灯片缩略图"
-          className="w-[86px] shrink-0 overflow-y-auto border-r border-line bg-surface-2/40 p-1.5"
-        >
-          <div className="space-y-1.5">
-            {Array.from({ length: pageCount }, (_, index) => (
-              <PdfThumb
-                key={index}
-                doc={doc}
-                page={index + 1}
-                active={page === index + 1}
-                onClick={() => setPage(index + 1)}
-              />
-            ))}
-          </div>
-        </aside>
+        {thumbsOpen && (
+          <aside
+            aria-label="幻灯片缩略图"
+            className="w-[64px] shrink-0 overflow-y-auto border-r border-line/80 bg-surface-2/35 p-1"
+          >
+            <div className="space-y-1">
+              {Array.from({ length: pageCount }, (_, index) => (
+                <PdfThumb
+                  key={index}
+                  doc={doc}
+                  page={index + 1}
+                  active={page === index + 1}
+                  onClick={() => setPage(index + 1)}
+                />
+              ))}
+            </div>
+          </aside>
+        )}
 
-        <div ref={hostRef} className="min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-3">
-          <canvas ref={canvasRef} className="mx-auto block bg-white shadow-sm" />
+        <div
+          ref={hostRef}
+          className="min-h-0 min-w-0 flex-1 overflow-auto bg-gradient-to-br from-[#f8f9fb] to-[#e7ebf1] p-2"
+        >
+          <canvas ref={canvasRef} className="mx-auto block bg-white shadow-[0_1px_10px_rgba(15,23,42,0.12)]" />
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1 border-t border-line bg-surface-2/60 px-2 py-1.5 text-[11px]">
+        <button
+          type="button"
+          onClick={() => setThumbsOpen((value) => !value)}
+          className={`rounded px-1.5 py-0.5 transition-colors hover:bg-surface-3 hover:text-text ${
+            thumbsOpen ? "text-brand" : "text-muted"
+          }`}
+          title={thumbsOpen ? "收起缩略图" : "展开缩略图"}
+          aria-pressed={thumbsOpen}
+        >
+          缩略图
+        </button>
+        <span className="mx-0.5 h-4 w-px bg-line" aria-hidden />
         <button
           type="button"
           onClick={() => go(page - 1)}
@@ -278,13 +307,23 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
         <div className="ml-auto flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setFitWidth((value) => !value)}
+            onClick={() => setFitMode("width")}
             className={`rounded px-1.5 py-0.5 transition-colors hover:bg-surface-3 hover:text-text ${
-              fitWidth ? "text-brand" : "text-muted"
+              fitMode === "width" ? "text-brand" : "text-muted"
             }`}
-            title={fitWidth ? "当前适应宽度，点击查看实际大小" : "当前为实际大小，点击适应宽度"}
+            title="页面放大到可用宽度"
           >
             适应宽度
+          </button>
+          <button
+            type="button"
+            onClick={() => setFitMode("height")}
+            className={`rounded px-1.5 py-0.5 transition-colors hover:bg-surface-3 hover:text-text ${
+              fitMode === "height" ? "text-brand" : "text-muted"
+            }`}
+            title="页面放大到可用高度"
+          >
+            适应高度
           </button>
           <button
             type="button"
