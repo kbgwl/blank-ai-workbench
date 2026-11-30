@@ -1629,7 +1629,9 @@ export function BotApp() {
           steps={lastTurn.steps}
           changes={[...(activeEvidence?.changes ?? evidence?.changes ?? []), ...deliveredChanges]}
           workspaceChanges={threadChanges}
-          projectId={projectId}
+          // 产物属于这一轮所在的项目/工作区，不是侧栏当前选中的项目：
+          // 打开旧会话时若切换过项目，用当前 projectId 会去错误的工作区找文件。
+          projectId={conv?.thread.projectId || projectId}
           usage={activeEvidence?.usage ?? evidence?.usage ?? null}
           acceptance={activeEvidence?.acceptance ?? evidence?.acceptance ?? []}
           test={activeEvidence?.test ?? evidence?.test ?? null}
