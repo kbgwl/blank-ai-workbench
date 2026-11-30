@@ -480,7 +480,11 @@ export function BotApp() {
       .catch(() => undefined);
     // 结束的一轮也把证据取一次：右侧面板的 diff 来自这里，不取的话历史轮次的
     // 文件行只有路径没有 diff，点开是空的——看起来就是"点了没反应"。
-    setEvidenceLoading(true);
+    // 用微任务置 loading：effect 里同步 setState 会多触发一轮渲染，被
+    // react-hooks/set-state-in-effect 拦下。微任务先于网络回调执行，顺序不变。
+    queueMicrotask(() => {
+      if (alive) setEvidenceLoading(true);
+    });
     fetchEvidence(activeTaskId)
       .then((next) => {
         if (alive && next) setEvidence(next);

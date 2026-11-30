@@ -683,6 +683,8 @@ export function TaskPanel(props: TaskPanelProps) {
                       </div>
                     ) : fileImages[activeArtifact] ? (
                       <div className="h-full overflow-auto p-3">
+                        {/* 预览的是接口现取的 blob URL，next/image 无法优化也不该缓存。 */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={fileImages[activeArtifact]}
                           alt={activeArtifact}
