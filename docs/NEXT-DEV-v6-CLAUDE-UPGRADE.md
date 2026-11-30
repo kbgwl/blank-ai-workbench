@@ -1466,12 +1466,34 @@ PDF/SVG/未知二进制降级、渲染器能力不假绿。真实产物复验：
 验证：预览/Office 相关 **31 passed**；前端 **504 passed**、tsc/lint/build 通过；
 桌面导出含 PDF.js worker。
 
-剩余（Phase D / 增强）：
+### 2026-11-30 产物预览 Phase D：HTML 资源包、ZIP 与能力门禁
 
-- HTML 资源包与旧 Office/ODS/SVG/ZIP；
+- HTML 预览改为安全资源包：
+  - 本地 CSS 内联进 `<style>`，CSS `url()` 里的本地位图转 data URI；
+  - `<img src>` 本地位图内联，外部 URL、绝对路径、`..` 越界路径全部移除；
+  - `<script>`、`<iframe>`、`<object>`、`<embed>`、`<base>`、`on*` 事件属性、
+    `srcset` 全部剥离；SVG/字体等非位图资源不内联；
+  - 注入 `default-src 'none'` CSP；资源单文件 1MB、总量 6MB、最多 40 个。
+- ZIP 预览只列目录、不解压：标记路径穿越、解压炸弹（总量/压缩比）、条目截断；
+  坏包降级下载。
+- 旧 Office（.doc/.xls/.ppt）走对应 Office COM 页面渲染；前端会从 download_only
+  后台升级为页面预览，失败保留原回退。
+- ODS/ODT/ODP 明确提示需要 LibreOffice，当前不假装能渲染。
+- CI 新增 Windows job `preview-renderers`：逐项打印渲染器可用性/原因，并跑
+  HTML/ZIP/Office 安全降级测试；没有 Office 的 runner 必须如实报不可用。
+
+真机验收：临时项目里的 HTML（本地 CSS + 图片 + script + 外链图片）经 `/file`
+返回打包 HTML：CSS/图片均 data URI、无 script、无外部 URL、CSP 存在；临时项目已删除。
+
+验证：预览/Office/文件相关 **48 passed**；前端 **504 passed**、tsc/lint/build 通过；
+桌面导出含 PDF.js worker；CI YAML 语法通过。
+
+剩余（增强）：
+
 - 页面 PNG 服务端生成（当前缩略图由前端 PDF.js 画，后端只提供 PDF）；
-- Windows runner 的渲染器可用性门禁；无渲染器时验证安全降级；
-- Excel 打印区域/分页依赖文件自身页面设置，缺少打印区域时可能按默认纸张分页。
+- Excel 打印区域/分页依赖文件自身页面设置，缺少打印区域时可能按默认纸张分页；
+- HTML 打包目前只处理 CSS/位图，不处理 SVG 内联、字体、`srcset` 多倍图；
+- ZIP 不提供解压后文件预览，只列目录。
 
 ## 7. P0/P1：全格式产物原版式预览（本次新增需求）
 

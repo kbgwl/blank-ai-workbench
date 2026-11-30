@@ -1,13 +1,13 @@
 # 项目状态
 
 - 更新：2026-11-30
-- 当前任务：**T-V6-05（产物预览 Phase C：DOCX/XLSX 页面渲染）**
-- 状态：**READY_FOR_QA（真实 DOCX/XLSX 导出与 API 已通过）**
+- 当前任务：**T-V6-06（产物预览 Phase D：HTML/ZIP/旧格式/门禁）**
+- 状态：**READY_FOR_QA（HTML/ZIP 与安全降级已通过；真实 Office 渲染已验收）**
 - 清单文档：docs/NEXT-DEV-v6-CLAUDE-UPGRADE.md
-- 说明：T-V6-03/04 的 PPT 页面预览与模板已交付；T-V6-05 把页面渲染从
-  PowerPoint 扩展到 Word/Excel：通用 Office COM 渲染器、按 renderer 分键缓存、
-  DOCX/XLSX 后台升级与 Word/Excel 高保真徽标。真实 DOCX 8 页、XLSX 3 页均
-  导出 PDF 且原文件 sha256 不变。HTML/旧格式（Phase D）与后端全量仍未做。
+- 说明：T-V6-03/04/05 的 PPT/DOCX/XLSX 页面预览与模板已交付；T-V6-06 新增
+  HTML 安全资源包（CSS/图片内联、脚本/外链剥离、CSP）、ZIP 目录清单、旧 Office
+  后台升级、ODS 明确需要 LibreOffice，以及 CI Windows 预览能力门禁。
+  后端全量仍未跑（可用内存有限）。
 - 架构进度：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
   闸门打回结算、交付事实来源、验证门禁、收尾交付与系统通知移出 graph.py；
@@ -26,6 +26,11 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-30 T-V6-06（Claude）**：产物预览 Phase D。HTML 安全资源包
+    （CSS/图片 data URI、脚本/外链剥离、CSP）、ZIP 目录清单、旧 Office 升级、
+    ODS 明确降级、CI Windows 预览门禁；预览/Office/文件 **48 passed**、
+    前端 **504 passed**、tsc/lint/build 通过。交接单
+    `ops/HANDOFFS/T-V6-06-claude.md`。
   - **2026-11-30 T-V6-05（Claude）**：产物预览 Phase C。Word/Excel COM → PDF，
     缓存按 renderer 分键，DOCX/XLSX 后台升级；真实 DOCX 8 页 / PDF 310,892 字节、
     XLSX 3 页 / 96,688 字节，原文件 sha256 不变；预览/Office **31 passed**、

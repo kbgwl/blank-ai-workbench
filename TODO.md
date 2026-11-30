@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **T-V6-06：产物预览 Phase D（HTML/ZIP/旧格式/门禁）** — **READY_FOR_QA**
+  - 范围：HTML 本地 CSS/图片安全内联 + 脚本/外链剥离 + CSP；ZIP 目录清单与炸弹/
+    穿越标记；旧 Office 后台升级；ODS 明确需要 LibreOffice；CI Windows 预览门禁。
+  - 验证：预览/Office/文件相关 **48 passed**；前端 **504 passed**、tsc/lint/build
+    通过；真实 HTML API 打包验证；CI YAML 通过。
+  - 未做：HTML SVG/字体/srcset、ZIP 解压预览、服务端 PNG、后端全量。
+  - 交接单：`ops/HANDOFFS/T-V6-06-claude.md`
 - [ ] **T-V6-05：产物预览 Phase C（DOCX/XLSX 页面渲染）** — **READY_FOR_QA**
   - 范围：通用 Office COM 渲染器（Word/Excel/PowerPoint → PDF）、按 renderer 分键
     的缓存、DOCX/XLSX 后台升级、能力接口拆分、Word/Excel 高保真徽标。
