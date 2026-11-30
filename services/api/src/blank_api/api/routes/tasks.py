@@ -159,7 +159,7 @@ SSE_BACKOFF_FACTOR = 1.8
 # 无限长的流在代理后面迟早会被中间的某一层掐掉，而那种断开没有任何信号。
 SSE_MAX_SECONDS = 30 * 60
 # 心跳间隔：客户端 30s 收不到任何帧就重连；15s 一跳留出一整拍余量。
-SSE_PING_SECONDS = 15.0
+SSE_PING_SECONDS = 10.0
 
 
 @router.post("/projects/{project_id}/tasks", response_model=TaskOut, status_code=201)
@@ -746,7 +746,10 @@ async def task_event_stream(
         delay = SSE_BACKOFF_MIN_SECONDS
         started = time.monotonic()
         last_sent = started
-        terminal = {"succeeded", "failed", "cancelled", "paused", "waiting_approval"}
+        # 只有真正结束的状态才关流。waiting_approval / paused 之后任务还会继续，
+        # 把它们算终态会让前端"连接刚建立就被服务器关掉"→立刻重连→再被关，
+        # 界面反复提示"实时事件流中断，正在重连"，而任务其实好好的。
+        terminal = {"succeeded", "failed", "cancelled", "canceled", "completed", "error"}
         queue = LiveFeed.subscribe(task_id)
         metrics.inc(metrics.SSE_CONNECTED)
         metrics.gauge("sse.connections", LiveFeed.total_subscribers())

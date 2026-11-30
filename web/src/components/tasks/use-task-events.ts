@@ -180,7 +180,9 @@ export function useTaskEvents(taskId: string | null, status: string | null): Tas
 
     const scheduleReconnect = (reason: string | null) => {
       if (stopped || finished || pollTimer) return;
-      if (reason) patch(target, (current) => ({ ...current, notice: reason }));
+      // 第一次掉线先静默重连：服务端心跳偶尔晚到一次、Next dev 热重载掐断代理
+      // 都会造成"断一下马上好"，没必要每次都弹"正在重连"吓人。连续第二次才提示。
+      if (reason && attempts >= 1) patch(target, (current) => ({ ...current, notice: reason }));
       if (attempts >= 5) {
         startPolling("实时事件流多次重连失败，已改用 1.5 秒轮询");
         return;
@@ -236,11 +238,12 @@ export function useTaskEvents(taskId: string | null, status: string | null): Tas
         });
     };
 
-    // 看门狗：服务端每 15s 至少发一帧（事件 / delta / ping）。30s 没有任何帧
+    // 看门狗：服务端每 10s 至少发一帧（事件 / delta / ping）。45s 没有任何帧
     // 说明连接可能被中间层静默掐断，主动断开走重连，而不是让界面永远“连接中”。
+    // 留 4 个心跳周期的余量：模型调用间隙、GC、代理抖动不该被当成断线。
     watchdog = setInterval(() => {
       if (stopped || finished) return;
-      if (Date.now() - lastActivity > 30_000) {
+      if (Date.now() - lastActivity > 45_000) {
         lastActivity = Date.now();
         active?.abort();
       }
