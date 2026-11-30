@@ -1423,6 +1423,24 @@ PDF/SVG/未知二进制降级、渲染器能力不假绿。真实产物复验：
 验证：预览/鉴权/设置相关后端 **147 passed**；前端 **504 passed**，tsc/lint/build
 通过；桌面静态导出包含 `pdf.worker.min.mjs`（1,271,915 字节）。
 
+### 2026-11-30 预览布局细化 + PPT 生成模板
+
+- 预览默认“适应宽度”；底部增加“适应宽度 / 适应高度 / 全屏”；右侧画布改为浅渐变；
+  缩略图栏 64px 且可折叠；视觉预览顶栏为“文件名 + PowerPoint 高保真 + 下载”，
+  警告收进 ⚠ 悬停提示。
+- 新增 `office_pptx.py` 统一 PPT 模板：16:9；每页标题/副标题/主体（要点、2–4 个
+  数据卡、表格、原生图表）/底部结论区/页脚；表格行高不再撑满整页，正文 17.5pt、
+  表格 13pt、总结 14.5pt；卡片去阴影；图表统一配色并显示数据标签；要点在剩余区域
+  垂直居中，避免全部挤在顶部。
+- `doc_write` 描述与系统提示词同步要求优先传 `title/subtitle/bullets/cards/table/
+  chart/summary/footer`，不要自己写 python-pptx 脚本。
+- 补齐 `doc_read/doc_write` 的 registry deferred 登记与搜索别名（48d3251 遗留）。
+- 更新 42d8d51 遗留的 SYSTEM_PROMPT 哈希与“coding 最大块”判据。
+
+验证：办公/提示词组 **88 passed**；前端 **504 passed**、tsc/lint/build 通过；
+浏览器缩略图 14→0→14、适应宽度/高度/全屏均在、console 0；样例 4 页 PPT 的封面/
+数据卡+总结/表格/图表已导出 PNG 目检。
+
 剩余（Phase C/D）：
 
 - DOCX/XLSX 页面级渲染（当前仍是结构化预览；邮箱地址/页眉页脚/冻结窗格等未还原）；

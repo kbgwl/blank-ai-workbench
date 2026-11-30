@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **T-V6-04：预览布局细化 + PPT 生成模板** — **READY_FOR_QA**
+  - 范围：默认适应宽度、适应宽度/高度/全屏、浅渐变画布、64px 可折叠缩略图；
+    PPT 16:9 统一层级（标题/主体/数据卡/表格/图表/底部结论/页脚），字号放大、
+    行高收紧、卡片去阴影、图表配色与数据标签；`doc_write` 与提示词同步。
+  - 验证：办公/提示词组 **88 passed**；前端 **504 passed**、tsc/lint/build 通过；
+    浏览器缩略图 14→0→14、适应宽度/高度/全屏、console 0；样例 4 页 PPT 已目检。
+  - 未做：模型自写 python-pptx 脚本仍可绕过模板；DOCX/XLSX 页面渲染（Phase C）。
+  - 交接单：`ops/HANDOFFS/T-V6-04-claude.md`
 - [ ] **T-V6-03：产物预览 Phase B（PPTX → PDF → PDF.js）** — **READY_FOR_QA**
   - 范围：PowerPoint COM 子进程导出 PDF、页面缓存/project 鉴权、PDF.js 页面查看器
     （缩略图/页码/缩放/适应宽度）、PPTX 后台升级、PDF 原生页面、失败降级。

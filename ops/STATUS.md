@@ -1,14 +1,14 @@
 # 项目状态
 
 - 更新：2026-11-30
-- 当前任务：**T-V6-03（产物预览 Phase B：PPTX → PDF → PDF.js）**
-- 状态：**READY_FOR_QA（真机 14 页 PPTX 页面预览与浏览器验收已通过）**
+- 当前任务：**T-V6-04（预览布局细化 + PPT 生成模板）**
+- 状态：**READY_FOR_QA（浏览器布局与样例 PPT 已验收）**
 - 清单文档：docs/NEXT-DEV-v6-CLAUDE-UPGRADE.md
-- 说明：v6 Phase 0、T-V6-01 完全访问最小放开、T-V6-02 Phase A 已交付；
-  T-V6-03 接入 PowerPoint COM 导出 PDF、页面缓存、PDF.js 查看器（缩略图/缩放/
-  适应宽度）与失败降级。真机 14 页 PPTX 已显示真实页面（1/14、15 canvas），
-  console 0；原文件 sha256 不变。DOCX/XLSX 页面级渲染与 HTML/旧格式仍待
-  Phase C/D；后端全量仍未跑（可用内存约 2.2GB）。
+- 说明：T-V6-03 的 PPTX 页面预览已交付；T-V6-04 把预览改成默认适应宽度、
+  适应宽度/高度/全屏、浅渐变画布、64px 可折叠缩略图；同时新增 16:9 PPT 统一
+  模板（标题/主体/数据卡/表格/原生图表/底部结论/页脚），字号放大、表格行高收紧、
+  卡片去阴影、图表配色与数据标签。浏览器缩略图 14→0→14，console 0。
+  DOCX/XLSX 页面渲染与 HTML/旧格式仍待 Phase C/D；后端全量仍未跑。
 - 架构进度：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
   闸门打回结算、交付事实来源、验证门禁、收尾交付与系统通知移出 graph.py；
@@ -27,6 +27,11 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-30 T-V6-04（Claude）**：预览布局细化 + PPT 模板。默认适应宽度、
+    适应宽度/高度/全屏、浅渐变、64px 可折叠缩略图；16:9 模板含数据卡/表格/
+    原生图表/底部结论/页脚；办公/提示词组 **88 passed**、前端 **504 passed**、
+    tsc/lint/build 通过；浏览器缩略图 14→0→14、console 0。交接单
+    `ops/HANDOFFS/T-V6-04-claude.md`。
   - **2026-11-30 T-V6-03（Claude）**：产物预览 Phase B。PPTX → PowerPoint COM →
     PDF → PDF.js；真机 14 页 / 960×540 / 511,904 字节，浏览器 `1 / 14`、
     15 canvas、console 0；后端 **147 passed**、前端 **504 passed**、tsc/lint/build
