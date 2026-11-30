@@ -4,6 +4,13 @@
 
 ## 进行中 / 待验收
 
+- [ ] **T-V6-05：产物预览 Phase C（DOCX/XLSX 页面渲染）** — **READY_FOR_QA**
+  - 范围：通用 Office COM 渲染器（Word/Excel/PowerPoint → PDF）、按 renderer 分键
+    的缓存、DOCX/XLSX 后台升级、能力接口拆分、Word/Excel 高保真徽标。
+  - 验证：预览/Office 相关 **31 passed**；前端 **504 passed**、tsc/lint/build 通过；
+    真实 DOCX 8 页 / PDF 310,892 字节；XLSX 3 页 / 96,688 字节；无 Office 残留。
+  - 未做：HTML/旧格式（Phase D）、服务端 PNG、Excel 打印区域归一化、后端全量。
+  - 交接单：`ops/HANDOFFS/T-V6-05-claude.md`
 - [ ] **T-V6-04：预览布局细化 + PPT 生成模板** — **READY_FOR_QA**
   - 范围：默认适应宽度、适应宽度/高度/全屏、浅渐变画布、64px 可折叠缩略图；
     PPT 16:9 统一层级（标题/主体/数据卡/表格/图表/底部结论/页脚），字号放大、

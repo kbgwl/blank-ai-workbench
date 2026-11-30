@@ -1441,12 +1441,37 @@ PDF/SVG/未知二进制降级、渲染器能力不假绿。真实产物复验：
 浏览器缩略图 14→0→14、适应宽度/高度/全屏均在、console 0；样例 4 页 PPT 的封面/
 数据卡+总结/表格/图表已导出 PNG 目检。
 
-剩余（Phase C/D）：
+### 2026-11-30 产物预览 Phase C：DOCX/XLSX 页面渲染
 
-- DOCX/XLSX 页面级渲染（当前仍是结构化预览；邮箱地址/页眉页脚/冻结窗格等未还原）；
+- `artifact_render.py` 从 PowerPoint 专用扩展为通用 Office 渲染器：
+  `powerpoint_com` / `word_com` / `excel_com`，统一只读、禁用宏、无窗口、
+  120 秒超时、200MB/200 页上限和失败分类。
+- 新增 `office_word.ps1`（Word `SaveAs2` → PDF）与 `office_excel.ps1`
+  （Excel `ExportAsFixedFormat` → PDF）；脚本纯 ASCII，退出后按启动前 PID
+  快照清掉本次新起的 Word/Excel 进程，不碰用户已开的 Office。
+- 缓存键按 renderer 分开；Word/Excel/PPT 的同名/同哈希文件不会互相命中。
+- `/artifact-preview` 对 `.docx/.doc/.xlsx/.xls/.pptx/.ppt` 统一走对应 COM；
+  渲染器缺失时仍退回结构化预览 + 下载。PDF.js 查看器与缩略图复用 Phase B。
+- 前端打开 DOCX/XLSX 时先显示内容预览，后台升级为页面预览；顶栏徽标区分
+  `Word 高保真` / `Excel 高保真`。
+- 渲染器能力接口拆成 `powerpoint_com` / `word_com` / `excel_com`。
+
+真机验收：
+
+- DOCX：8 页、A4 595×842pt，PDF 310,892 字节；原文件 sha256 不变；
+- XLSX：多工作表 + 冻结窗格 + 合并单元格 + 条件格式 + 原生图表，3 页，
+  PDF 96,688 字节；临时项目已删除（204）；
+- 两种导出后均无 WINWORD/EXCEL/POWERPNT 残留。
+
+验证：预览/Office 相关 **31 passed**；前端 **504 passed**、tsc/lint/build 通过；
+桌面导出含 PDF.js worker。
+
+剩余（Phase D / 增强）：
+
 - HTML 资源包与旧 Office/ODS/SVG/ZIP；
 - 页面 PNG 服务端生成（当前缩略图由前端 PDF.js 画，后端只提供 PDF）；
-- Windows runner 的渲染器可用性门禁；无渲染器时验证安全降级。
+- Windows runner 的渲染器可用性门禁；无渲染器时验证安全降级；
+- Excel 打印区域/分页依赖文件自身页面设置，缺少打印区域时可能按默认纸张分页。
 
 ## 7. P0/P1：全格式产物原版式预览（本次新增需求）
 
