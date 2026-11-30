@@ -23,18 +23,13 @@ export function FilePreview({ path, content, files, onFileClick }: FilePreviewPr
   // iframe 仍然是最严格的 sandbox：不执行脚本、不加载外部资源。
   if (content.html) {
     return (
-      <div className="flex h-full flex-col bg-transparent">
-        <div className="shrink-0 border-b border-line bg-surface-2 px-3 py-2 text-[11px] leading-relaxed text-faint">
-          {content.message || "按原文档版式预览。"}
-        </div>
-        <iframe
-          title={`预览 ${path}`}
-          sandbox=""
-          referrerPolicy="no-referrer"
-          srcDoc={content.html}
-          className="min-h-0 flex-1 border-0 bg-white"
-        />
-      </div>
+      <iframe
+        title={`预览 ${path}`}
+        sandbox=""
+        referrerPolicy="no-referrer"
+        srcDoc={content.html}
+        className="h-full w-full border-0 bg-white"
+      />
     );
   }
   if (content.binary) {

@@ -50,6 +50,29 @@ function isInternalPath(path: string): boolean {
   );
 }
 
+/** 写剪贴板：Clipboard API 失败时退回 execCommand，避免"看起来复制了"其实没写。 */
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    /* 非安全上下文/权限被拒时走下面的同步兜底 */
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 /** 把工作区相对路径拼成可复制的绝对路径；按根路径自身的平台选分隔符。 */
 function joinWorkspacePath(root: string, relative: string): string {
   const sep = root.includes("\\") ? "\\" : "/";
@@ -361,12 +384,15 @@ export function TaskPanel(props: TaskPanelProps) {
     if (activeTabId === id) setActiveTabId(next[Math.min(index, next.length - 1)]?.id ?? "");
   };
   const shareActive = (): void => {
-    const value = activeTab?.path
-      ? resolveAbsolutePath(activeTab.path)
-      : Promise.resolve(props.title);
-    void value.then((text) => navigator.clipboard?.writeText(text)).catch(() => undefined);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    // 只复制文件路径：产物视图复制当前选中的产物，文件视图复制当前文件。
+    // 以前没有文件路径时退回标题，标题就是用户指令——复制出来自然不是路径。
+    const target = activeView === "artifacts" ? activeArtifact : activeTab?.path ?? "";
+    if (!target) return;
+    void copyArtifactPath(target).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    });
   };
   const resolveAbsolutePath = async (path: string): Promise<string> => {
     let root = workspaceRoot;
@@ -384,13 +410,20 @@ export function TaskPanel(props: TaskPanelProps) {
     }
     return root ? joinWorkspacePath(root, path) : path;
   };
-  const copyArtifactPath = (path: string): void => {
-    void resolveAbsolutePath(path)
-      .then((absolute) => navigator.clipboard?.writeText(absolute))
-      .catch(() => undefined);
-    setCopiedPath(path);
-    window.setTimeout(() => setCopiedPath((current) => (current === path ? "" : current)), 1600);
-  };
+  const copyArtifactPath = (path: string): Promise<boolean> =>
+    resolveAbsolutePath(path)
+      .then(async (absolute) => {
+        const ok = await writeClipboard(absolute);
+        if (ok) {
+          setCopiedPath(path);
+          window.setTimeout(
+            () => setCopiedPath((current) => (current === path ? "" : current)),
+            1600,
+          );
+        }
+        return ok;
+      })
+      .catch(() => false);
   const beginPreview = (): void => {
     if (!props.projectId) return;
     setPreviewBusy(true);
@@ -479,7 +512,6 @@ export function TaskPanel(props: TaskPanelProps) {
             <path d="m12 3 8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4" />
           </svg>
         </span>
-        <span className="shrink-0 text-[12px] font-semibold tracking-[-0.01em]">产物</span>
 
         <div className="ml-2 flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-surface-2/70 p-0.5">
           {(["artifacts", "files"] as ResultView[]).map((view) => {
@@ -674,7 +706,7 @@ export function TaskPanel(props: TaskPanelProps) {
                           onClick={() => {
                             setSelectedArtifact(change.path);
                             loadFile(change.path);
-                            copyArtifactPath(change.path);
+                            void copyArtifactPath(change.path);
                           }}
                           title={`选中并复制绝对路径：${change.path}`}
                           className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[11px] transition-colors ${
