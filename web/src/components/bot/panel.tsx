@@ -5,7 +5,6 @@ import Image from "next/image";
 import { readString, writeString } from "@/lib/safe-storage";
 import { API_V1 } from "@/lib/http";
 import type { AcceptanceItem, ChangeItem, TestInfo, UsageInfo } from "../tasks/api";
-import { diffStats } from "../tasks/format";
 import {
   activeWorkspace,
   errorMessage,
@@ -27,7 +26,7 @@ import type { BotStep } from "./turns";
 
 const PANEL_WIDTH_KEY = "blank:bot-panel-width";
 const PANEL_WIDTH_DEFAULT = 620;
-const PANEL_WIDTH_MIN = 420;
+const PANEL_WIDTH_MIN = 320;
 const PANEL_WIDTH_MAX = 900;
 
 function isImagePath(path: string): boolean {
@@ -128,11 +127,13 @@ const VIEW_ICON: Record<ResultView, string> = {
 };
 
 export function TaskPanel(props: TaskPanelProps) {
+  // 任务完成后默认直接看产物；不再把「改动」「预览」摆在前面。
   const [openTabs, setOpenTabs] = useState<OpenTab[]>([
-    { id: "changes", view: "changes", label: "改动" },
+    { id: "artifacts", view: "artifacts", label: "产物" },
     { id: "files", view: "files", label: "文件" },
   ]);
-  const [activeTabId, setActiveTabId] = useState("changes");
+  const [activeTabId, setActiveTabId] = useState("artifacts");
+  const [selectedArtifact, setSelectedArtifact] = useState("");
   const [artifactQuery, setArtifactQuery] = useState("");
   const [copiedPath, setCopiedPath] = useState("");
   /** 当前项目活动工作区的真实绝对路径。复制产物路径时用它拼完整路径。 */
@@ -328,12 +329,8 @@ export function TaskPanel(props: TaskPanelProps) {
     setOpenTabs((current) => (current.some((item) => item.id === id) ? current : [...current, { id, view, label: VIEW_LABELS[view] }]));
     setActiveTabId(id);
   };
-  const openFileTab = (path: string, label?: string): void => {
+  const loadFile = (path: string): void => {
     if (!props.projectId) return;
-    const id = `file:${path}`;
-    const name = label || path.split("/").pop() || path;
-    setOpenTabs((current) => (current.some((item) => item.id === id) ? current : [...current, { id, view: "file", label: name, path }]));
-    setActiveTabId(id);
     if (fileContents[path] || fileImages[path] || fileLoadingPath === path) return;
     setFileLoadingPath(path);
     if (isImagePath(path)) {
@@ -350,6 +347,14 @@ export function TaskPanel(props: TaskPanelProps) {
       .then((content) => setFileContents((current) => ({ ...current, [path]: content })))
       .catch(() => undefined)
       .finally(() => setFileLoadingPath((current) => (current === path ? null : current)));
+  };
+  const openFileTab = (path: string, label?: string): void => {
+    if (!props.projectId) return;
+    const id = `file:${path}`;
+    const name = label || path.split("/").pop() || path;
+    setOpenTabs((current) => (current.some((item) => item.id === id) ? current : [...current, { id, view: "file", label: name, path }]));
+    setActiveTabId(id);
+    loadFile(path);
   };
   const closeTab = (id: string): void => {
     const index = openTabs.findIndex((item) => item.id === id);
@@ -436,6 +441,17 @@ export function TaskPanel(props: TaskPanelProps) {
       DELIVERABLE_SUFFIX.test(change.path),
   );
   const artifactGroups = groupArtifacts(artifacts, artifactQuery);
+  // 默认显示第一个产物；用户点过哪个就一直显示哪个，不在列表里时自动回到第一个。
+  const activeArtifact =
+    artifacts.find((item) => item.path === selectedArtifact)?.path ?? artifacts[0]?.path ?? "";
+  useEffect(() => {
+    if (!activeArtifact) return;
+    // 放进异步回调：effect 里不同步 setState，避免级联渲染。
+    const timer = window.setTimeout(() => loadFile(activeArtifact), 0);
+    return () => window.clearTimeout(timer);
+    // 只按路径变化触发加载；loadFile 内部有缓存判断。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeArtifact]);
   const status = statusOf(props.status, props.running);
   const viewCounts: Record<ResultView, number> = {
     artifacts: artifacts.length,
@@ -479,10 +495,10 @@ export function TaskPanel(props: TaskPanelProps) {
             <path d="m12 3 8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4" />
           </svg>
         </span>
-        <span className="shrink-0 text-[12px] font-semibold tracking-[-0.01em]">结果</span>
+        <span className="shrink-0 text-[12px] font-semibold tracking-[-0.01em]">产物</span>
 
         <div className="ml-2 flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-surface-2/70 p-0.5">
-          {(["artifacts", "changes", "files", "preview"] as ResultView[]).map((view) => {
+          {(["artifacts", "files"] as ResultView[]).map((view) => {
             const active = activeView === view;
             return (
               <button
@@ -671,7 +687,7 @@ export function TaskPanel(props: TaskPanelProps) {
                 JSON
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <div className="flex min-h-0 flex-1 flex-col">
               {artifacts.length === 0 ? (
                 props.loading ? (
                   <div className="grid h-full place-items-center px-4 text-center" aria-label="正在读取产物">
@@ -698,52 +714,79 @@ export function TaskPanel(props: TaskPanelProps) {
                   body={`没有路径包含「${artifactQuery.trim()}」；清空搜索可看全部 ${artifacts.length} 个。`}
                 />
               ) : (
-                <div className="flex flex-col gap-4">
-                  {artifactGroups.map((group) => (
-                    <section key={group.kind}>
-                      <div className="mb-2 flex items-center gap-2">
-                        <h3 className="text-[12px] font-medium text-text">{group.label}</h3>
-                        <span className="font-mono text-[10px] text-faint">{group.items.length}</span>
+                <>
+                  {/* 多个产物在这里横排选择；窄面板可以横向滚动，不会挤到看不见。 */}
+                  <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-line/70 px-2 py-2">
+                    {artifactGroups.flatMap((group) => group.items).map((change) => {
+                      const active = change.path === activeArtifact;
+                      const name = change.path.split("/").pop() || change.path;
+                      return (
+                        <button
+                          key={change.path}
+                          type="button"
+                          onClick={() => {
+                            setSelectedArtifact(change.path);
+                            loadFile(change.path);
+                          }}
+                          title={change.path}
+                          className={`shrink-0 rounded-md border px-2 py-1 font-mono text-[11px] transition-colors ${
+                            active
+                              ? "border-brand/60 bg-brand/[0.08] text-brand"
+                              : "border-line bg-surface text-muted hover:border-line-strong hover:text-text"
+                          }`}
+                        >
+                          {name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line/60 px-3 py-1.5">
+                    <span className="min-w-0 truncate font-mono text-[10px] text-faint" title={activeArtifact}>
+                      {activeArtifact}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!activeArtifact}
+                      onClick={() => copyArtifactPath(activeArtifact)}
+                      className="shrink-0 rounded border border-line bg-surface px-2 py-0.5 text-[10px] text-muted hover:border-line-strong disabled:opacity-40"
+                    >
+                      {copiedPath === activeArtifact ? "已复制路径" : "复制路径"}
+                    </button>
+                  </div>
+                  <div className="min-h-0 flex-1 overflow-hidden">
+                    {!activeArtifact ? (
+                      <div className="grid h-full place-items-center px-4 text-center text-[11px] text-faint">
+                        从上方选择一个产物查看。
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {group.items.map((change) => {
-                          const stats = diffStats(change.diff);
-                          return (
-                            <div
-                              key={change.path}
-                              className="rounded-[var(--radius-md)] border border-line bg-surface-2 p-3 transition-colors hover:border-brand/40"
-                            >
-                              <button
-                                type="button"
-                                onClick={() => openFileTab(change.path)}
-                                className="block w-full text-left"
-                              >
-                                <span className="block truncate font-mono text-[12px] text-text" title={change.path}>{change.path}</span>
-                                <span className="mt-2 flex items-center gap-2 font-mono text-[10px]">
-                                  <span className="text-accent">+{stats.added}</span>
-                                  <span className="text-danger">−{stats.removed}</span>
-                                  <span className="text-faint">{change.changeType || "modified"}</span>
-                                </span>
-                              </button>
-                              <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2">
-                                <span className="min-w-0 truncate font-mono text-[10px] text-faint">
-                                  {copiedPath === change.path ? "已复制路径" : ""}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => copyArtifactPath(change.path)}
-                                  className="shrink-0 rounded border border-line bg-surface px-2 py-0.5 text-[10px] text-muted hover:border-line-strong"
-                                >
-                                  复制路径
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
+                    ) : fileLoadingPath === activeArtifact ? (
+                      <div className="grid h-full place-items-center">
+                        <div className="mx-auto size-7 animate-spin rounded-full border-2 border-line border-t-brand" />
                       </div>
-                    </section>
-                  ))}
-                </div>
+                    ) : fileImages[activeArtifact] ? (
+                      <div className="h-full overflow-auto p-3">
+                        <img
+                          src={fileImages[activeArtifact]}
+                          alt={activeArtifact}
+                          className="mx-auto max-w-full"
+                        />
+                      </div>
+                    ) : fileContents[activeArtifact] ? (
+                      <FilePreview
+                        path={activeArtifact}
+                        content={fileContents[activeArtifact]}
+                        files={files.map((item) => item.path)}
+                        onFileClick={(path) => {
+                          setSelectedArtifact(path);
+                          loadFile(path);
+                        }}
+                      />
+                    ) : (
+                      <div className="grid h-full place-items-center px-4 text-center text-[11px] text-faint">
+                        无法在线预览这个文件，可在「文件」标签里查看。
+                      </div>
+                    )}
+                  </div>
+                </>
               )}
             </div>
           </div>
