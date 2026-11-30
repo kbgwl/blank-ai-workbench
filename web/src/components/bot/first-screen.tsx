@@ -9,6 +9,9 @@
 export type FirstScreenProps = {
   workspaceLabel: string;
   workspaceReady: boolean;
+  /** 首屏入口（由 bot-app 传入；当前首屏只显示标题，保留扩展位）。 */
+  onPickDirectory?: () => void;
+  onPickExample?: (prompt: string) => void;
 };
 
 export function FirstScreen(props: FirstScreenProps) {
