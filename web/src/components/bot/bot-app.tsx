@@ -54,7 +54,7 @@ import { Sidebar } from "./sidebar";
 import { backgroundTaskTarget, visibleBackgroundTasks } from "./background";
 import { TurnView } from "./turn";
 import { PendingPanel } from "./pending-panel";
-import { buildSteps, isTurnRunning, planOf, quoteDraft, touchedFiles, turnReply } from "./turns";
+import { buildSteps, isTurnRunning, planOf, quoteDraft, touchedFiles, turnReply, visibleSteps } from "./turns";
 import {
   MAX_ATTACHMENTS_PER_TURN,
   MAX_TOTAL_IMAGE_BYTES,
@@ -1249,7 +1249,8 @@ export function BotApp() {
     return conv.turns.map((turn) => {
       const isLive = turn.id === activeTaskId;
       const events = isLive && live.events.length > 0 ? live.events : turn.events;
-      const steps = buildSteps(events);
+      // 失败命令只参与配对，不进入界面：用户要看的是做成了什么。
+      const steps = visibleSteps(buildSteps(events));
       const plan = planOf(events);
       const verdict = turnReply(events);
       const status = isLive ? liveStatus || turn.status : turn.status;

@@ -322,6 +322,18 @@ export function buildSteps(events: readonly RawEvent[]): BotStep[] {
 }
 
 /**
+ * 界面用的步骤流：失败的工具调用不展示，只留成功/进行中的。
+ *
+ * 执行中试错（命令写错、路径猜偏）是过程的常态，但它不是用户要的结果；
+ * 每一条失败命令都占一行红字，真正做成的几步反而被淹没。这里在配对完成后
+ * 统一剔除，步骤列表、依据条计数、右栏活动看到的是同一份"做成了什么"。
+ * 整轮失败仍由正文下方的失败提示和状态徽标交代，不会因此被藏掉。
+ */
+export function visibleSteps(steps: readonly BotStep[]): BotStep[] {
+  return steps.filter((step) => !(step.kind === "tool" && step.status === "failed"));
+}
+
+/**
  * 事件里的 reason 有时间是机器码（后端要按它做判断），直接端给用户就是一句
  * 英文标识符。实测页面上出现过一行红字就写着 `approval_expired`——用户读到的
  * 是一个变量名，不是"发生了什么、我该怎么办"。

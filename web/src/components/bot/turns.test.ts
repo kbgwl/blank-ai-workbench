@@ -21,6 +21,7 @@ import {
   touchedFiles,
   turnEvidence,
   turnReply,
+  visibleSteps,
   type BotStep,
   type RawEvent,
 } from "./turns.ts";
@@ -59,6 +60,31 @@ test("连续两次同名工具各自配对自己的结果，不会串到第一�
   assert.equal(first.kind === "tool" && first.output, "先结束的");
   assert.equal(second.kind === "tool" && second.output, "后结束的");
   assert.equal(second.kind === "tool" && second.status, "failed");
+});
+
+test("失败的命令不进入界面：只留成功与进行中的调用", () => {
+  const steps = visibleSteps(
+    buildSteps([
+      ev(1, "tool.requested", { tool: "run_shell", arguments: { command: "python bad.py" } }),
+      ev(2, "tool.failed", { tool: "run_shell", ok: false, duration_ms: 40 }),
+      ev(3, "tool.requested", { tool: "run_shell", arguments: { command: "python good.py" } }),
+      ev(4, "tool.completed", { tool: "run_shell", ok: true, duration_ms: 80 }),
+      ev(5, "file.changed", { path: "a.ts", change_type: "modified" }),
+    ]),
+  );
+
+  assert.equal(steps.length, 2);
+  const tool = steps[0];
+  assert.equal(tool.kind === "tool" && tool.status, "ok");
+  assert.equal(tool.kind === "tool" && tool.args.command, "python good.py");
+  assert.equal(steps[1].kind, "change");
+
+  // 依据条与步骤列表同源：失败不再计数，命令只列真正跑成的。
+  const evidence = turnEvidence(steps);
+  assert.equal(evidence.failed, 0);
+  assert.equal(evidence.calls, 1);
+  assert.equal(evidence.commandCount, 1);
+  assert.deepEqual(evidence.commands, ["python good.py"]);
 });
 
 test("没有开始事件的结果仍然保留——真实发生过的操作不能因为配不上就消失", () => {
