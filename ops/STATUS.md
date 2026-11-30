@@ -33,9 +33,11 @@
     `ops/HANDOFFS/T-V6-06-claude.md`。
   - **2026-11-30 T-V6-05（Claude）**：产物预览 Phase C。Word/Excel COM → PDF，
     缓存按 renderer 分键，DOCX/XLSX 后台升级；真实 DOCX 8 页 / PDF 310,892 字节、
-    XLSX 3 页 / 96,688 字节，原文件 sha256 不变；预览/Office **31 passed**、
-    前端 **504 passed**、tsc/lint/build 通过；无 Office 残留。交接单
-    `ops/HANDOFFS/T-V6-05-claude.md`。
+    XLSX 3 页 / 96,688 字节，原文件 sha256 不变；浏览器 DOCX `1 / 8`（9 canvas）、
+    XLSX `1 / 3`（4 canvas）均通过；预览/Office **31 passed**、前端 **504 passed**、
+    tsc/lint/build 通过；无 Office 残留。交接单
+    `ops/HANDOFFS/T-V6-05-claude.md`。截图 `data/phasec-docx-8p.png`、
+    `data/phasec-xlsx-3p.png`。
   - **2026-11-30 T-V6-04（Claude）**：预览布局细化 + PPT 模板。默认适应宽度、
     适应宽度/高度/全屏、浅渐变、64px 可折叠缩略图；16:9 模板含数据卡/表格/
     原生图表/底部结论/页脚；办公/提示词组 **88 passed**、前端 **504 passed**、

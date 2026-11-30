@@ -39,7 +39,13 @@
 | tsc / lint / build | 通过 | 桌面导出含 worker |
 | 真实 DOCX API | 通过 | 8 页 / PDF 310,892 字节 / sha256 不变 |
 | 真实 XLSX API | 通过 | 3 页 / PDF 96,688 字节 / 临时项目已删 |
+| 浏览器 DOCX | 通过 | 文件标签页显示 `Word 高保真`、`1 / 8`、9 个 canvas |
+| 浏览器 XLSX | 通过 | 文件标签页显示 `Excel 高保真`、`1 / 3`、4 个 canvas（含图表） |
 | Office 进程 | 通过 | 无 WINWORD/EXCEL/POWERPNT 残留 |
+
+浏览器验收中发现并修复：文件标签页的 `FilePreview` 没有传 `projectId`，导致
+`converted_render` 被误判为“没有 PDF 查看器”；已补项目上下文、下载与升级状态。
+截图：`data/phasec-docx-8p.png`、`data/phasec-xlsx-3p.png`。
 
 ## 风险与需要审查的点
 

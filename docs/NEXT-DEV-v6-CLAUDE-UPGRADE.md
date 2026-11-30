@@ -1462,6 +1462,10 @@ PDF/SVG/未知二进制降级、渲染器能力不假绿。真实产物复验：
 - XLSX：多工作表 + 冻结窗格 + 合并单元格 + 条件格式 + 原生图表，3 页，
   PDF 96,688 字节；临时项目已删除（204）；
 - 两种导出后均无 WINWORD/EXCEL/POWERPNT 残留。
+- 浏览器文件标签页验收：DOCX 显示 `Word 高保真` / `1 / 8` / 9 canvas；
+  XLSX 显示 `Excel 高保真` / `1 / 3` / 4 canvas（含图表）。验收中发现文件标签页
+  未传 `projectId`，已修复并复验；截图 `data/phasec-docx-8p.png`、
+  `data/phasec-xlsx-3p.png`。
 
 验证：预览/Office 相关 **31 passed**；前端 **504 passed**、tsc/lint/build 通过；
 桌面导出含 PDF.js worker。
