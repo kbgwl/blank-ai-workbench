@@ -1,10 +1,14 @@
 # 项目状态
 
-- 更新：2026-11-29
-- 当前任务：**ARCH-09a（文档产物登记与可见性）**
-- 状态：**READY_FOR_QA（定向已通过；后端已重启，docx/xlsx 预览实测可用）**
-- 清单文档：docs/MASTER-LAUNCH-PLAN.md
-- 说明：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
+- 更新：2026-11-30
+- 当前任务：**T-V6-01（Phase 0 基线 + 完全访问最小放开）**
+- 状态：**READY_FOR_QA（前端/定向后端已通过；后端全量未跑，待重启验收）**
+- 清单文档：docs/NEXT-DEV-v6-CLAUDE-UPGRADE.md
+- 说明：v6 Phase 0 已完成版本、前端、CLI、桌面端、API 健康检查；Phase 1 第一刀
+  已让完全访问下的纯装依赖自动执行，复合命令防夹带，删除/push/部署/迁移/不可逆/
+  越界仍逐条确认。权限相关 31 文件 **825 passed / 14 skipped**；后端全量因耗时与
+  可用内存（约 2.2GB）未完成，分段跑到 A 组 46% 主动停止。
+- 架构进度：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
   闸门打回结算、交付事实来源、验证门禁、收尾交付与系统通知移出 graph.py；
   ARCH-02m–t 已把消息装配、AgentState、提醒、会话辅助、模型重试、插话/守护、
@@ -22,6 +26,11 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-30 T-V6-01（Claude）**：Phase 0 版本/CLI **6/6**/桌面端 **104/104**/
+    前端 **498 passed**、tsc/lint/build 通过、`/api/v1/health` 200；权限相关
+    31 文件 **825 passed / 14 skipped**，新增 `test_bypass_matrix_v6.py`
+    **23 passed**（含 20 次连续网关调用）。后端全量未完成（分段 A 组 46% 主动停止）。
+    交接单 `ops/HANDOFFS/T-V6-01-claude.md`。
   - **2026-11-29 ARCH-02z 全量（Claude）**：全量（排除 3 项 browser
     环境红）**5176 passed / 24 skipped / 3 deselected**（16:04，
     `logs/pytest-arch02z-2026-11-29.log`）。

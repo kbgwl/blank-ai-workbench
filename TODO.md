@@ -1,9 +1,17 @@
 # TODO
 
-> 当前按用户指令开发 **NEXT-DEV-v5**（见 dev/NEXT-DEV-v5.md）。
+> 当前按用户指令开发 **NEXT-DEV-v6**（见 `docs/NEXT-DEV-v6-CLAUDE-UPGRADE.md`）。
 
 ## 进行中 / 待验收
 
+- [ ] **T-V6-01：Phase 0 基线 + 完全访问最小放开** — **READY_FOR_QA**
+  - 范围：Phase 0 版本/前端/CLI/桌面端/API 健康检查；bypass 下纯装依赖自动执行，
+    复合命令按最危险动作归类；删除/push/部署/迁移/不可逆/越界仍确认；同步权限文案。
+  - 验证：前端 498 passed、tsc/lint/build 通过；权限相关 31 文件 **825 passed /
+    14 skipped**；新增矩阵 **23 passed**（含 20 次连续网关调用）。
+  - 未做：后端全量（分段到 46% 主动停止，内存约 2.2GB）；真实模型 E2E；
+    状态/SSE/产物空态/运行时能力（Phase 1 剩余）。
+  - 交接单：`ops/HANDOFFS/T-V6-01-claude.md`
 - [ ] **ARCH-09a：文档产物登记与可见性** — **READY_FOR_QA**
   - 范围：`doc_write` 落 `FileChange`（覆盖前备份）；结果面板从
     `task.closure`/`delivery.recorded` 的 `changed_paths` 兜底；文件树在任务
