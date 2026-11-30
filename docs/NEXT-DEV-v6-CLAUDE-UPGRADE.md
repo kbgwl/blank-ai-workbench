@@ -1388,13 +1388,47 @@ PDF/SVG/未知二进制降级、渲染器能力不假绿。真实产物复验：
 9006 字符，PPTX 14 页 / 5240 字符，均返回 `structured_preview` + `limited` +
 `layout_not_preserved`，没有伪造页面。
 
-### Phase B 待办
+### 2026-11-30 产物预览 Phase B：PPTX → PDF → PDF.js
 
-- PDF.js 页面查看器与缩略图；
-- LibreOffice headless PPTX → PDF（本机未检测到，需要先安装/配置）；
-- Office COM 原生导出（可选）；
-- 14 页 `北邮国美调研报告.pptx` 真实页面回归；
-- 页面资源接口、短期鉴权 URL、缓存与进程树清理。
+已按用户确认的“Office COM + PDF.js”方案落地：
+
+- 新增 `services/artifact_render.py`：Windows PowerPoint COM 只读打开、强制禁用宏、
+  无窗口导出 PDF；独立 PowerShell 子进程，120 秒超时后按 PID 杀整棵进程树；
+  最大文件 200MB、最大 200 页；失败分类（`render_timeout` / `render_failed` /
+  `pdf_invalid` / `too_many_pages`）。
+- 新增 `services/renderers/office_powerpoint.ps1`：`ppSaveAsPDF`；脚本保持纯 ASCII，
+  避免 PowerShell 5.1 按 ANSI 读取 UTF-8 中文注释时截断脚本。
+- `artifact_preview.py` 增加页面缓存：键 = `sha256 + renderer + renderer_version +
+  options`，目录在 `data/preview-cache/`（可用 `BLANK_PREVIEW_CACHE_DIR` 覆盖），
+  TTL 7 天、最多 64 条；`_tmp` 残留 1 小时后清理；清理只动缓存，不动用户产物。
+- 新增接口：
+  - `GET /projects/{id}/artifact-preview?path=...`：PPTX/PPT 返回
+    `converted_render`，失败降级为结构化预览 + 可读 warning；
+  - `GET /projects/{id}/artifact-preview/{preview_id}/document.pdf`：
+    项目鉴权 + 十六进制 preview_id 校验，按项目隔离缓存。
+- PDF 原生文件改为 `native_render`（PDF.js 原页），不再只给下载。
+- 前端新增 `pdf-view.tsx`：PDF.js 逐页 canvas 渲染、缩略图、页码、上一页/下一页、
+  缩放、适应宽度、重试、原文件下载；`pdfjs-dist` 依赖与 worker 由
+  `scripts/prepare-pdfjs.mjs` 复制到 `public/`，桌面静态导出也包含 worker。
+- 文件面板打开 PPTX 时先显示内容预览，后台升级为转换渲染；失败保留内容预览并给原因。
+
+真机验收（14 页 `北邮国昊调研报告.pptx`）：
+
+- 接口返回 `converted_render` / `high` / `powerpoint_com`，**14 页**，960×540pt；
+- PDF 511,904 字节，页数 14；原文件 sha256 预览前后不变；
+- 浏览器打开该会话：显示“转换渲染 · 高保真”“渲染器：powerpoint_com”、
+  `1 / 14`、15 个 canvas（14 缩略图 + 主页面）、下载按钮；console 0 错误；
+- 截图：`data/phaseb-pptx-14p.png`。
+
+验证：预览/鉴权/设置相关后端 **147 passed**；前端 **504 passed**，tsc/lint/build
+通过；桌面静态导出包含 `pdf.worker.min.mjs`（1,271,915 字节）。
+
+剩余（Phase C/D）：
+
+- DOCX/XLSX 页面级渲染（当前仍是结构化预览；邮箱地址/页眉页脚/冻结窗格等未还原）；
+- HTML 资源包与旧 Office/ODS/SVG/ZIP；
+- 页面 PNG 服务端生成（当前缩略图由前端 PDF.js 画，后端只提供 PDF）；
+- Windows runner 的渲染器可用性门禁；无渲染器时验证安全降级。
 
 ## 7. P0/P1：全格式产物原版式预览（本次新增需求）
 

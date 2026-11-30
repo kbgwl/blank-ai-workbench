@@ -4,6 +4,14 @@
 
 ## 进行中 / 待验收
 
+- [ ] **T-V6-03：产物预览 Phase B（PPTX → PDF → PDF.js）** — **READY_FOR_QA**
+  - 范围：PowerPoint COM 子进程导出 PDF、页面缓存/project 鉴权、PDF.js 页面查看器
+    （缩略图/页码/缩放/适应宽度）、PPTX 后台升级、PDF 原生页面、失败降级。
+  - 验证：后端 **147 passed**；前端 **504 passed**、tsc/lint/build 通过；
+    真机 14 页 PPTX → PDF 14 页（960×540、511,904 字节）、浏览器 15 canvas、
+    console 0；截图 `data/phaseb-pptx-14p.png`。
+  - 未做：DOCX/XLSX 页面渲染（Phase C）、HTML/旧格式（Phase D）、后端全量。
+  - 交接单：`ops/HANDOFFS/T-V6-03-claude.md`
 - [ ] **T-V6-02：产物预览 Phase A（能力探测与数据契约）** — **READY_FOR_QA**
   - 范围：`PreviewResult`/`RendererCapability` 契约、`/file` 返回
     `preview_result`、Office 改为 `structured_preview`、PDF/SVG/未知二进制

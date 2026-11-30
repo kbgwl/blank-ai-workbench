@@ -1,14 +1,14 @@
 # 项目状态
 
 - 更新：2026-11-30
-- 当前任务：**T-V6-02（产物预览 Phase A：能力探测与数据契约）**
-- 状态：**READY_FOR_QA（前端/预览相关后端已通过；Phase B 待接入渲染器）**
+- 当前任务：**T-V6-03（产物预览 Phase B：PPTX → PDF → PDF.js）**
+- 状态：**READY_FOR_QA（真机 14 页 PPTX 页面预览与浏览器验收已通过）**
 - 清单文档：docs/NEXT-DEV-v6-CLAUDE-UPGRADE.md
-- 说明：v6 Phase 0 已完成；T-V6-01 完全访问最小放开已交付；T-V6-02 新增
-  `preview_result` 契约，Office 明确标为 `structured_preview`（版式有限），
-  PDF/SVG/未知二进制降级为 `download_only`，前端支持四模式与原文件下载。
-  本机未检测到 LibreOffice/Office COM，Phase B 的真实页面渲染需先接入渲染器。
-  后端全量仍未跑（可用内存约 2.2GB）。
+- 说明：v6 Phase 0、T-V6-01 完全访问最小放开、T-V6-02 Phase A 已交付；
+  T-V6-03 接入 PowerPoint COM 导出 PDF、页面缓存、PDF.js 查看器（缩略图/缩放/
+  适应宽度）与失败降级。真机 14 页 PPTX 已显示真实页面（1/14、15 canvas），
+  console 0；原文件 sha256 不变。DOCX/XLSX 页面级渲染与 HTML/旧格式仍待
+  Phase C/D；后端全量仍未跑（可用内存约 2.2GB）。
 - 架构进度：Step 1、ARCH-05、ARCH-01a–e、ARCH-04 已完成；ARCH-02a–l 已把
   parsing、prompts、git 审查范围、校验声称、校验事实、审查对账、前端闸门判定、
   闸门打回结算、交付事实来源、验证门禁、收尾交付与系统通知移出 graph.py；
@@ -27,6 +27,11 @@
   `docs/validation/acceptance-2026-11-21.md`）
 - 验收记录：`docs/validation/acceptance-2026-11-21.md`（末尾「日常场景对标 Codex（E8）」「结果面板精简（D11）」）
 - 最近验证：
+  - **2026-11-30 T-V6-03（Claude）**：产物预览 Phase B。PPTX → PowerPoint COM →
+    PDF → PDF.js；真机 14 页 / 960×540 / 511,904 字节，浏览器 `1 / 14`、
+    15 canvas、console 0；后端 **147 passed**、前端 **504 passed**、tsc/lint/build
+    通过；截图 `data/phaseb-pptx-14p.png`。交接单
+    `ops/HANDOFFS/T-V6-03-claude.md`。
   - **2026-11-30 T-V6-02（Claude）**：产物预览 Phase A。新增 `preview_result`
     契约与 capabilities 端点；预览/文件/项目相关 **114 passed**；前端
     **503 passed**、tsc/lint/build 通过；渲染器探测 structured/image 可用，
