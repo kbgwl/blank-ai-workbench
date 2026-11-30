@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from blank_api.services.agent.automation import (
     DECISION_ALLOW,
     DECISION_ASK,
     DECISION_DENY,
     approval_matrix,
     classify_action,
+    classify_actions,
     effective_policy,
     is_high_risk,
     resolve_mode,
 )
-from blank_api.services.permissions import ALLOW, ASK, MODE_BYPASS, PermissionPolicy
+from blank_api.services.permissions import ALLOW, ASK, DENY, MODE_BYPASS, PermissionPolicy
 from blank_api.services.tools.base import ToolDefinition
 
 
@@ -115,54 +114,69 @@ def test_approve_high_risk_flag_is_a_real_approval_not_a_mode_bypass():
 def test_classify_action_only_names_actions_the_matrix_understands():
     assert classify_action("run_shell", {"command": "git push"}) == "git_push"
     assert classify_action("run_shell", {"command": "pip install -r req.txt"}) == "install_dependency"
+    assert classify_action("run_shell", {"command": "npm install"}) == "install_dependency"
+    assert classify_action("run_shell", {"command": "pnpm add vite"}) == "install_dependency"
     assert classify_action("run_shell", {"command": "pytest -q"}) == ""
     assert classify_action("read_file", {"command": "git push"}) == ""
 
 
-def test_install_dependency_asks_once_then_is_remembered_per_task():
-    """完全访问档下装依赖只问一次，本任务之后不再问（真机 a69c01d2）。
+def test_classify_actions_keeps_every_gated_action_in_a_compound_command():
+    """复合命令按最危险的动作判，不能因为 pip 写在前面就归成装依赖。"""
+    assert classify_actions("run_shell", {"command": "pip install requests && git push origin main"}) == (
+        "git_push",
+        "install_dependency",
+    )
+    assert classify_actions("run_shell", {"command": "pip install requests && rm -rf build"}) == (
+        "delete_file",
+        "install_dependency",
+    )
+    assert classify_actions("run_shell", {"command": "pip install requests"}) == ("install_dependency",)
 
-    带管道的 pip 命令 memo_rule 故意不记（后半段不可控），卡片上只剩"仅本次"，
-    于是用户被逐条弹卡。这里按动作类型记一次账，既止住打扰，又不碰真高危。
+
+def test_install_dependency_auto_runs_in_bypass_without_a_human_approval():
+    """v6 §4：完全访问下装依赖不再逐条问，也不写人手批准记录。
+
+    两条命令写法不同（带管道 / 带 linter），旧实现第一条要问、第二条靠动作
+    类型记忆；现在两条都应直接按 mode:bypass 放行，且 approved_actions 保持空。
     """
-    from blank_api.services.agent.automation import classify_action
-
     policy = PermissionPolicy(mode=MODE_BYPASS, automation_mode="autonomous")
     first = {"command": 'python -m pip install --quiet fastapi "uvicorn[standard]" 2>&1 | tail -5'}
     second = {"command": "python -m pip install uvicorn 2>&1 | tail -3 && python -c 'print(1)'"}
 
-    # 两条命令不同 → 普通账本里是两次不同的动作
-    assert policy.decide(_tool(), first).outcome == ASK
-    assert classify_action("run_shell", first) == "install_dependency"
-    # 用户批过一次：按动作类型记账成功
-    assert policy.remember_action_kind("install_dependency") is True
-    # 第二条装依赖不再问，而且归因说清了来源
-    allowed = policy.decide(_tool(), second)
-    assert allowed.outcome == ALLOW and allowed.rule == "mode:bypass:action_kind"
+    for arguments in (first, second):
+        allowed = policy.decide(_tool(), arguments)
+        assert allowed.outcome == ALLOW
+        assert allowed.rule == "mode:bypass"
+    assert policy.approved_actions == set()
+    assert policy.approved_prefixes == set()
 
 
-def test_approval_gate_wires_action_kind_remembering():
-    """批准装依赖卡时，审批门要把动作类型记进账本，否则第二条照样弹。
-
-    端到端构造 interrupt 很重，这里钉住接线本身：graph 的批准分支必须调用
-    remember_action_kind，且只在 v165 高风险卡上调用。
-    """
-    graph_src = (
-        Path(__file__).resolve().parent.parent
-        / "src" / "blank_api" / "services" / "agent" / "nodes" / "execute.py"
-    ).read_text(encoding="utf-8")
-    assert "remember_action_kind(" in graph_src
-    assert 'decision.rule == "v165:high_risk"' in graph_src
-    # 归因字段要在审批事件里回出去，界面才能解释"为什么后面不问了"
-    assert '"action_kind_remembered"' in graph_src
-
-
-def test_dangerous_action_kinds_are_never_remembered():
-    """白名单只收装依赖：删除 / 推送 / 部署 / 迁移都不能"批一次以后不问"。"""
+def test_compound_install_command_cannot_smuggle_a_gated_action():
     policy = PermissionPolicy(mode=MODE_BYPASS, automation_mode="autonomous")
-    for action in ("delete_file", "git_push", "deploy", "db_migration", "permission_change", ""):
-        assert policy.remember_action_kind(action) is False, action
-    # 真高危命令即便已经记了装依赖的账，仍然逐条问
-    policy.remember_action_kind("install_dependency")
-    assert policy.decide(_tool(), {"command": "git push origin main"}).outcome == ASK
-    assert policy.decide(_tool(), {"command": "rm -rf build"}).outcome == ASK
+    for command in (
+        "pip install requests && git push origin main",
+        "pip install requests && rm -rf build",
+        "npm install && alembic migrate",
+        "pnpm add vite && npm run deploy",
+    ):
+        decision = policy.decide(_tool(), {"command": command})
+        assert decision.outcome == ASK, command
+        assert decision.rule == "v165:high_risk", command
+
+
+def test_remaining_gated_actions_still_ask_in_bypass():
+    """AGENTS 内核红线：删除 / 推送 / 部署 / 迁移仍逐条确认。"""
+    policy = PermissionPolicy(mode=MODE_BYPASS, automation_mode="autonomous")
+    for command in ("git push origin main", "rm -rf build", "alembic migrate", "npm run deploy"):
+        assert policy.decide(_tool(), {"command": command}).outcome == ASK, command
+
+
+def test_bypass_does_not_swallow_a_matrix_deny():
+    policy = PermissionPolicy(
+        mode=MODE_BYPASS,
+        automation_mode="autonomous",
+        automation_allowed=False,
+    )
+    denied = policy.decide(_tool(), {"command": "pip install requests"})
+    assert denied.outcome == DENY
+    assert denied.rule == "v165:action_denied"

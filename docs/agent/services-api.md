@@ -35,11 +35,12 @@
 
 1. **不可逆动作永远不放行**——`IRREVERSIBLE` 正则（`permissions.py:155`）在放行链的
    任何一环之前生效，`bypass` 也一样。放开它就不是"减少打扰"，是"允许删库"。
-2. **只有装依赖会按动作类型记账**（`_REMEMBERABLE_ACTION_KINDS = {"install_dependency"}`，
-   `permissions.py:79`）。批准一次后同任务内不再重复问；删除、`git push`、部署、
-   迁移、越界一律逐条确认。
-3. **带管道的安装命令不记账**：前缀规则对 `... | tail` 这类命令故意不记（后半段不可控），
-   所以卡片上只有"仅本次允许"。这是安全设计，不是 bug。
+2. **完全访问只自动放行工作区内普通动作**：读写、测试、普通命令与装依赖按
+   `mode:bypass` 直接执行，不写人手批准记录；删除、`git push`、部署、迁移仍逐条
+   确认，越界另走 `scope:outside_write`。
+3. **复合命令按最危险动作归类**：`classify_actions()` 返回全部命中的动作，
+   `pip install … && git push` 不能因为前半段是装依赖就自动放行；带管道的安装
+   命令也不再依赖前缀记忆，而是按“纯装依赖”这一个条件放行。
 
 改这里的验收口径：**必须同时补测试或写明风险**（见 `CONTRIBUTING.md`），并跑
 `cd services/api && .venv/Scripts/python.exe -m pytest tests/test_permissions*.py tests/test_sandbox_refusal_v99.py -q`。

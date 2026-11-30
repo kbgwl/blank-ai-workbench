@@ -67,8 +67,10 @@ Claude Code 用 `.claude/skills/acceptance-journey/SKILL.md` 与 `.claude/comman
    只有用户当面点过「本会话允许这类动作」才生效，且按类别隔离（批准 `git push` 不放行
    `git push --force`，批准工作区内删除不放行 `rm -rf /`）、默认 24 小时过期、每次执行
    仍进时间线。`IRREVERSIBLE` 仍先于前缀账、工具档、`approve_high_risk` 与 `bypass` 生效。
-2. **自动记账只免装依赖一类**（`_REMEMBERABLE_ACTION_KINDS`）。删除、`git push`、部署、迁移、
-   越界要用户当面批准一次会话级类别后才免问；带管道的安装命令不落前缀账，但会话级类别仍覆盖它。
+2. **完全访问只自动放行工作区内普通动作**：读写、测试、普通命令与装依赖直接按
+   `mode:bypass` 执行，不写人手批准记录；删除、`git push`、部署、迁移仍逐条确认
+   （用户当面批准一次会话级类别后才免问），越界另走 `scope:outside_write`。
+   复合命令里只要夹着上述 gated 动作，就不能按“装依赖”混过去。
 3. **沙箱后端不可用时不降级**。要么整任务拒绝，要么如实标注只强制了文件边界
    （`measured_file_boundary_only`），不许写成"看起来隔离了"。
 

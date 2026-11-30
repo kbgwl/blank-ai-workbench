@@ -38,7 +38,7 @@ MODE_LABELS = {
     MODE_DEFAULT: "默认：高风险操作逐个确认",
     MODE_ACCEPT_EDITS: "接受编辑：文件写入自动放行，命令与联网仍需确认",
     MODE_PLAN: "计划模式：只读取证，不写文件、不执行命令",
-    MODE_BYPASS: "全放行：所有操作不再询问（不可逆命令除外）",
+    MODE_BYPASS: "完全访问：工作区内普通操作不再询问（越界、删除/推送/部署/迁移与不可逆命令仍确认）",
 }
 
 ALLOW = "allow"
@@ -63,23 +63,6 @@ SCOPE_SESSION = "session"
 SCOPE_TOOL = "tool"
 SCOPES = (SCOPE_ONCE, SCOPE_PREFIX, SCOPE_SESSION, SCOPE_TOOL)
 
-
-def _action_kind_key(action: str) -> str:
-    """按"动作类型"记账的固定键，复用 approved_actions，不另开一套账本。
-
-    只给搭环境类动作用（见 :data:`_REMEMBERABLE_ACTION_KINDS`）。键里带一个
-    不会和真实工具名撞的前缀，免得某个工具恰好叫这个名字时它的普通授权被
-    当成"整个动作类型都放行了"。
-    """
-    return approval_key("__action_kind__", {"action": str(action or "")})
-
-
-# 完全访问档下"批一次、本任务同类不再问"的动作白名单。
-# 只收**搭环境**这一类：装依赖。删除/推送/部署/数据库迁移/越界/不可逆都不在列，
-# 它们必须逐条确认——把"少问几次"建立在放宽这些闸门上不值。
-# 用 frozenset 而不是"除黑名单外都算"：白名单漏一个最多少问一次，黑名单漏一个
-# 是把危险动作悄悄变成免问，两者代价不对称。
-_REMEMBERABLE_ACTION_KINDS = frozenset({"install_dependency"})
 
 # 「本会话总是允许这个工具」把免问范围定在工具本身。这一档只有当工具的风险
 # 不由参数决定、或参数已经被路径前缀框住时才算说得出口：run_shell 的风险是
@@ -1407,17 +1390,6 @@ class PermissionPolicy:
         self.session_grants.add(category)
         return True
 
-    def remember_action_kind(self, action: str) -> bool:
-        """批过一次搭环境类动作后，本任务内同类不再问。
-
-        返回是否真的记下——只有白名单里的动作才入账。graph 层据此在审批
-        事件里回一句"本任务内装依赖不再问"，让界面解释得清为什么后来不弹了。
-        """
-        if action not in _REMEMBERABLE_ACTION_KINDS:
-            return False
-        self.approved_actions.add(_action_kind_key(action))
-        return True
-
     def forget(self, tool: str, arguments: dict, scope: str = SCOPE_ONCE) -> None:
         """驳回同样要记住，否则下一步模型会拿同一个动作再问一遍。"""
         self.denied_actions.add(approval_key(tool, arguments))
@@ -1584,28 +1556,25 @@ class PermissionPolicy:
         if is_irreversible(command):
             return ask(risk, "irreversible", command_prefix(command))
 
-        # v165 §13 硬闸：只闸「全放行」这一档，不闸 approve_high_risk。
-        #
-        # 两者都是「一次都不问」，但性质不同：bypass 是一条**用户设完就忘**的
-        # 全局持久档位，它无声地把删文件、装依赖、推生产全变成默认动作，
-        # 正是 §13 要禁的「模式跳过高风险审批」。approve_high_risk 则是调用方
-        # 在**本次运行**的请求体里当场写下的授权，它本身就是那次审批——把它
-        # 也挡掉，就又造出「我授权同意了，界面说我没同意」那种谎（本版 P0 之一），
-        # 而且无人值守的评测 harness 靠它对每个样本免审批跑。
-        #
-        # 会话里用户亲手点过「总是允许 git push」仍然走下面的前缀账，那也是一次
-        # 真实审批，不能被这里顶掉——所以闸门只插在这一行之前，不插在 decide 开头。
+        # v6 §4：完全访问在工作区内自动执行普通动作（含装依赖），但仍有三类
+        # 硬边界不能越过：
+        #   * 不可逆命令（上面已判，git push --force / reset --hard 等）；
+        #   * 删除 / git push / 部署 / 数据库迁移（v165 §13 审批矩阵）；
+        #   * 工作区外写/删（authorization 的 scope:outside_write）。
+        # 装依赖单独放行，是因为它是可回滚的搭环境动作，而带管道的 pip 命令
+        # 记不住前缀，旧行为会让用户逐条点。只对**纯装依赖**放行：复合命令里
+        # 只要还夹着推送/删除/部署/迁移，classify_actions 就会带出第二个动作，
+        # 仍落回审批。自动放行只写 mode:bypass，不往 approved_actions 写人手批准。
         if self.mode == MODE_BYPASS:
             from blank_api.services.agent.automation import (
                 DECISION_ASK,
+                DECISION_DENY,
                 approval_matrix,
-                classify_action,
+                classify_actions,
             )
 
-            # 只认 §13 明确列出的动作签名。risk="high" 是既有产品自己的风险标签，
-            # 它由下面 `risk:ask` / `irreversible` 两道闸门负责；把它也送进矩阵会
-            # 让「全放行」连一条普通 curl 都问一遍，等于偷偷改掉用户选的档位。
-            action = classify_action(name, arguments)
+            actions = classify_actions(name, arguments)
+            action = actions[0] if actions else ""
             if action:
                 matrix = approval_matrix(
                     mode=self.automation_mode,
@@ -1613,17 +1582,17 @@ class PermissionPolicy:
                     action=action,
                     automation_allowed=self.automation_allowed,
                 )
+                # 自动化被明确关掉时，矩阵的 DENY 不能被 bypass 吞掉。
+                if matrix["decision"] == DECISION_DENY:
+                    return deny(
+                        risk,
+                        "v165:action_denied",
+                        str(matrix.get("reason") or "该动作被自动化策略拒绝。"),
+                        command_prefix(command),
+                    )
                 if not matrix["bypassable"] and matrix["decision"] == DECISION_ASK:
-                    # 装依赖这类"搭环境"动作：同一任务里模型往往要连着装几轮
-                    # （真机 a69c01d2：pip install fastapi uvicorn… 批过之后又来一条
-                    # pip install uvicorn）。带管道的命令 memo_rule 故意不记（后半段
-                    # 不可控），卡片上只剩"仅本次"，于是每条都弹——用户设了完全访问
-                    # 却觉得被反复打扰。这里对这一类**非危险的环境动作**按动作类型
-                    # 记一次账：用户批过一次，本任务内同类不再问。删除/推送/部署/
-                    # 数据库迁移/越界/不可逆一律不在这儿，仍逐条问。
-                    if action in _REMEMBERABLE_ACTION_KINDS:
-                        if _action_kind_key(action) in self.approved_actions:
-                            return approve(risk, "mode:bypass:action_kind", command_prefix(command))
+                    if actions == ("install_dependency",):
+                        return approve(risk, "mode:bypass", command_prefix(command))
                     return ask(risk, "v165:high_risk", command_prefix(command), memo=memo)
         if self.mode == MODE_BYPASS:
             return approve(risk, "mode:bypass", command_prefix(command))

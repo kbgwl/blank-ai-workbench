@@ -156,35 +156,60 @@ def is_high_risk(tool: str, arguments: dict[str, Any] | None = None) -> bool:
     return bool(classify_action(tool, arguments))
 
 
-def classify_action(tool: str, arguments: dict[str, Any] | None = None) -> str:
-    """把一次工具调用映射成 §13 的高风险动作名；低风险返回空串。
+# 动作签名。顺序是**危险度**顺序，不是出现顺序：一条复合命令里同时有
+# `pip install` 和 `git push` 时，必须按 git push 判，不能因为 pip 写在前面
+# 就把它归成“装依赖”——完全访问档会据此自动放行装依赖，归类错了等于开后门。
+_ACTION_MARKS = (
+    ("rm -rf", "delete_file"),
+    ("del /s", "delete_file"),
+    ("rmdir /s", "delete_file"),
+    ("migrate", "db_migration"),
+    ("drop table", "db_migration"),
+    ("git push", "git_push"),
+    ("deploy", "deploy"),
+    ("pip install", "install_dependency"),
+    ("npm install", "install_dependency"),
+    ("npm i ", "install_dependency"),
+    ("pnpm add", "install_dependency"),
+    ("pnpm install", "install_dependency"),
+    ("yarn add", "install_dependency"),
+    ("bun add", "install_dependency"),
+    ("uv add", "install_dependency"),
+    ("poetry add", "install_dependency"),
+    ("pipenv install", "install_dependency"),
+)
 
-    这张表刻意只收**已经在 ``is_high_risk`` 里被认过的**那几个签名：普通
-    ``curl``、``npm test``、``git status`` 都不在其中，否则每一条只读命令都会
-    被自动驾驶模式额外弹一次审批。返回值直接喂给 ``approval_matrix(action=)``，
-    因此必须落在 HIGH_RISK_ACTIONS 里，不能落到 DEFAULT_OFF_ACTIONS（那条会
-    判 deny——批量删除在现有产品里由「不可逆命令」闸门负责，不在这里改语义）。
+
+def classify_actions(tool: str, arguments: dict[str, Any] | None = None) -> tuple[str, ...]:
+    """把一次工具调用映射成全部命中的高风险动作名，按危险度排序。
+
+    返回**全部**命中而不是只返回第一个：完全访问档只对“纯装依赖”自动放行，
+    复合命令里只要还夹着删除 / 推送 / 部署 / 迁移，就必须落回审批。
+    普通 ``curl``、``npm test``、``git status`` 不命中，避免每条只读命令都被
+    自动驾驶模式额外弹一次审批。
     """
     if tool == "delete_file":
-        return "delete_file"
+        return ("delete_file",)
     # monitor 执行的是同一条命令，只是输出逐行投递：只认 run_shell 会让
     # 「自动驾驶模式」把一条 git push 监控当成低风险动作悄悄放过去。
     if tool not in ("run_shell", "monitor"):
-        return ""
+        return ()
     text = str((arguments or {}).get("command") or "").lower()
     if not text:
-        return ""
-    for mark, action in (
-        ("rm -rf", "delete_file"),
-        ("del /s", "delete_file"),
-        ("pip install", "install_dependency"),
-        ("npm i ", "install_dependency"),
-        ("yarn add", "install_dependency"),
-        ("migrate", "db_migration"),
-        ("drop table", "db_migration"),
-        ("git push", "git_push"),
-        ("deploy", "deploy"),
-    ):
-        if mark in text:
-            return action
-    return ""
+        return ()
+    actions: list[str] = []
+    for mark, action in _ACTION_MARKS:
+        if mark in text and action not in actions:
+            actions.append(action)
+    return tuple(actions)
+
+
+def classify_action(tool: str, arguments: dict[str, Any] | None = None) -> str:
+    """把一次工具调用映射成最严重的高风险动作名；低风险返回空串。
+
+    返回值直接喂给 ``approval_matrix(action=)``，因此必须落在
+    HIGH_RISK_ACTIONS 里，不能落到 DEFAULT_OFF_ACTIONS（那条会判 deny——
+    批量删除在现有产品里由「不可逆命令」闸门负责，不在这里改语义）。
+    """
+    actions = classify_actions(tool, arguments)
+    return actions[0] if actions else ""

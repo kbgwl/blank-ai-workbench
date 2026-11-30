@@ -922,17 +922,6 @@ async def _approval_gate(
                         session_category,
                         source_task=str(session.context.task_id),
                     )
-            # 完全访问档下批过一次装依赖，本任务同类不再问。用动作类型记账而不是
-            # 命令前缀：带管道的 pip 命令 memo_rule 故意不记，卡片上只有"仅本次"，
-            # 用户被迫每条都点。这里补上白名单动作的会话级免问，真高危不在列。
-            if decision.rule == "v165:high_risk":
-                from blank_api.services.agent.automation import classify_action
-
-                kind_remembered = session.permissions.remember_action_kind(
-                    classify_action(name, arguments)
-                )
-            else:
-                kind_remembered = False
             # 记的是哪条规则就说哪条：解释器类的前缀档超出"命令首段"，
             # 事件里仍写 `python` 会让审计以为整个解释器被放行了。
             learned = decision.memo if scope == SCOPE_PREFIX and decision.memo else decision.prefix
@@ -951,9 +940,6 @@ async def _approval_gate(
                     # 否则审计里会留下一条声称放行了整个工具、实际什么都没记的决定。
                     "tool_grant_recorded": not tool_grant_too_wide(name, arguments),
                     "expires_at": expires_at,
-                    # 装依赖批一次后本任务同类免问：界面可据此说明"为什么后面的
-                    # pip install 没再弹卡"，而不是让用户以为授权被跳过了。
-                    "action_kind_remembered": kind_remembered,
                     # 会话级授权的类别与是否真的落盘。落盘失败不影响本次执行，
                     # 但审计里必须看得见——否则下一轮又问会被误读成“授权没生效”。
                     "session_grant_category": session_category,
