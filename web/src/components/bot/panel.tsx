@@ -853,7 +853,15 @@ export function TaskPanel(props: TaskPanelProps) {
                 path={activeTab?.path ?? ""}
                 content={activeFileContent}
                 files={files.map((change) => change.path)}
+                projectId={props.projectId ?? undefined}
+                upgrading={artifactPreviewBusy === (activeTab?.path ?? "")}
                 onFileClick={openFileTab}
+                onDownload={() => {
+                  if (activeTab?.path) downloadOriginal(activeTab.path);
+                }}
+                downloadError={
+                  downloadError?.path === (activeTab?.path ?? "") ? downloadError.message : ""
+                }
               />
             ) : (
               <div className="grid h-full place-items-center px-4 text-center">
