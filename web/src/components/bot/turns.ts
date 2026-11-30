@@ -491,7 +491,13 @@ export function collapseRepeatedNotes(steps: readonly BotStep[]): BotStep[] {
  */
 export function isTurnRunning(status: string, events: readonly RawEvent[]): boolean {
   const normalized = status.toLowerCase();
-  if (["succeeded", "failed", "cancelled", "canceled", "error", "completed"].includes(normalized)) return false;
+  if (
+    ["succeeded", "failed", "cancelled", "canceled", "error", "completed", "interrupted"].includes(
+      normalized,
+    )
+  ) {
+    return false;
+  }
   return !events.some((event) => {
     const type = event.type.toLowerCase();
     return (

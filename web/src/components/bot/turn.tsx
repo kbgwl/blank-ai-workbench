@@ -119,6 +119,13 @@ function StatusChip({ status, running }: { status: string; running: boolean }) {
       </span>
     );
   }
+  if (status === "interrupted") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-warn/[0.12] px-2 py-0.5 text-[11px] font-medium text-warn">
+        已中断
+      </span>
+    );
+  }
   if (running) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/[0.08] px-2 py-0.5 text-[11px] font-medium text-brand">
@@ -571,6 +578,9 @@ export type TurnViewProps = {
   /** 这一轮的活像不像某条技能的覆盖面（纯前端判断，见 lib/skill-suggest）。 */
   skillHint?: SkillSuggestion | null;
   onUseSkill?: (display: string) => void;
+  /** 是否为当前会话最后一轮（仅最后一轮展示推荐下一步动作胶囊）。 */
+  isLatest?: boolean;
+  onNextStep?: (prompt: string) => void;
 };
 
 export function TurnView(props: TurnViewProps) {
@@ -839,20 +849,22 @@ export function TurnView(props: TurnViewProps) {
             />
           )}
 
-          {/* 技能提示只在一轮还在跑时出现：失败/结束后再推荐"这次适合某个技能"，
-              是在用户已经看到红字之后补一句广告，不解决他眼前的问题。 */}
-          {props.skillHint && props.onUseSkill && running && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px] text-faint">
-              <span>这次可能适合</span>
+          {props.skillHint && props.onUseSkill && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px] text-faint">
+              <span>✨ 推荐技能：</span>
               <button
                 type="button"
                 onClick={() => props.onUseSkill?.(props.skillHint!.display)}
                 title={`命中：${props.skillHint.reason}`}
-                className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-text"
+                className="rounded-md border border-brand/30 bg-brand-soft/40 px-2 py-0.5 text-[12px] text-brand transition-colors hover:border-brand hover:bg-brand-soft"
               >
                 {props.skillHint.display}
               </button>
             </div>
+          )}
+
+          {props.isLatest && !running && props.onNextStep && (props.reply || props.files.length > 0) && (
+            <NextStepChips files={props.files} status={props.status} onPick={props.onNextStep} />
           )}
 
           {/* 审批卡不在这里渲染：它要出现在输入框上方（用户眼睛和手所在的地方），
@@ -980,6 +992,51 @@ function PlanCard({
           <li className="pl-[14px] font-mono text-[11px] text-faint">… 还有 {hidden} 项</li>
         )}
       </ol>
+    </div>
+  );
+}
+
+function NextStepChips({
+  files,
+  status,
+  onPick,
+}: {
+  files: { path: string; changeType: string }[];
+  status: string;
+  onPick: (prompt: string) => void;
+}) {
+  if (status === "failed" || status === "cancelled") return null;
+  const hasOffice = files.some((f) => /\.(docx|xlsx|pptx|pdf)$/i.test(f.path));
+  const hasCode = files.some((f) => /\.(py|ts|tsx|js|jsx|go|rs|java|css|html)$/i.test(f.path));
+  const chips: Array<{ label: string; prompt: string }> = hasOffice
+    ? [
+        { label: "提炼要点摘要", prompt: "请帮我把刚生成的文档提炼成一份 5 条以内的核心要点摘要。" },
+        { label: "转为可复用模板", prompt: "请把刚才处理这份文档的步骤沉淀为一个可复用的技能提案。" },
+      ]
+    : hasCode
+      ? [
+          { label: "补充单元测试", prompt: "请为刚刚修改的代码补充对应的单元测试，并运行测试确认通过。" },
+          { label: "审查改动风险", prompt: "请审查刚才所有改动，检查边界条件、异常处理与潜在回归风险。" },
+          { label: "生成提交信息", prompt: "请根据刚才的改动生成规范的 Git Commit 说明。" },
+        ]
+      : [
+          { label: "沉淀为技能", prompt: "请把刚才解决问题的步骤整理成一个可复用的技能提案。" },
+          { label: "生成下一步计划", prompt: "基于当前结果，帮我列出接下来最值得做的 3 件事。" },
+        ];
+
+  return (
+    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px]">
+      <span className="text-faint">💡 推荐下一步：</span>
+      {chips.map((chip) => (
+        <button
+          key={chip.label}
+          type="button"
+          onClick={() => onPick(chip.prompt)}
+          className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] text-muted transition-colors hover:border-brand/50 hover:text-text"
+        >
+          {chip.label}
+        </button>
+      ))}
     </div>
   );
 }

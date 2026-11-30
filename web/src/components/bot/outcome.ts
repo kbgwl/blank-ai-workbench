@@ -15,6 +15,7 @@ export function turnOutcome(status: string, running: boolean): TurnOutcome {
   if (running) return { label: "正在做", tone: "accent" };
   if (status === "failed") return { label: "失败", tone: "danger" };
   if (status === "cancelled") return { label: "已停止", tone: "danger" };
+  if (status === "interrupted") return { label: "已中断", tone: "warn" };
   if (status === "waiting_approval" || status === "approval_expired") {
     return { label: "等你批准", tone: "warn" };
   }

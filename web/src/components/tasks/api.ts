@@ -115,7 +115,9 @@ export function stringify(value: unknown): string {
 // 任务
 // ---------------------------------------------------------------------------
 
-export const TERMINAL_STATUSES = ["succeeded", "failed", "cancelled", "canceled", "completed", "error"];
+// interrupted 是终态：服务重启后没恢复的旧任务会被后端标成它。它不是"还在跑"，
+// 若当成活动态，时间线会一直重连/轮询，界面就永远转圈。
+export const TERMINAL_STATUSES = ["succeeded", "failed", "cancelled", "canceled", "completed", "error", "interrupted"];
 
 const STATUS_ALIASES: Record<string, string> = {
   done: "succeeded",

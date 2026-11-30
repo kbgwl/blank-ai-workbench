@@ -218,6 +218,9 @@ test("跑没跑完：终态事件与终态状态都算结束", () => {
   assert.equal(isTurnRunning("succeeded", [ev(1, "tool.requested", { tool: "x" })]), false);
   assert.equal(isTurnRunning("running", [ev(1, "task.completed", { status: "succeeded" })]), false);
   assert.equal(isTurnRunning("running", [ev(1, "task.failed", { reason: "x" })]), false);
+  // 服务重启后没恢复的旧任务会被标成 interrupted；它没有终态事件，
+  // 只按事件判会永远显示"进行中"/转圈。
+  assert.equal(isTurnRunning("interrupted", []), false);
 });
 
 test("取消请求也算结束：这时候再输入该开新一轮，不该往停下的那一轮里塞", () => {

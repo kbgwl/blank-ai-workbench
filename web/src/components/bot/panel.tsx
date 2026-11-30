@@ -53,6 +53,7 @@ function statusOf(status: string, running: boolean): { label: string; badge: str
   if (status === "approval_expired") return { label: "审批已过期", badge: "bg-warn/[0.12] text-warn", dot: "bg-warn" };
   if (status === "waiting_approval") return { label: "等你批准", badge: "bg-warn/[0.12] text-warn", dot: "bg-warn" };
   if (status === "paused") return { label: "已暂停", badge: "bg-warn/[0.12] text-warn", dot: "bg-warn" };
+  if (status === "interrupted") return { label: "已中断", badge: "bg-warn/[0.12] text-warn", dot: "bg-warn" };
   if (running) return { label: "进行中", badge: "bg-brand/[0.1] text-brand", dot: "bg-brand" };
   if (status === "failed" || status === "cancelled") {
     return { label: status === "failed" ? "失败" : "已停止", badge: "bg-danger/[0.1] text-danger", dot: "bg-danger" };
