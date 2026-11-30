@@ -51,7 +51,13 @@ export function FilePreview({
 }: FilePreviewProps) {
   const result = content.preview_result;
   const header = result ? (
-    <PreviewBar result={result} onDownload={onDownload} downloadError={downloadError} upgrading={upgrading} />
+    <PreviewBar
+      result={result}
+      onDownload={onDownload}
+      downloadError={downloadError}
+      upgrading={upgrading}
+      visual={isVisualPreview(result)}
+    />
   ) : null;
 
   if (result && isDownloadOnly(result)) {
@@ -149,14 +155,65 @@ function PreviewBar({
   onDownload,
   downloadError,
   upgrading,
+  visual,
 }: {
   result: PreviewResult;
   onDownload?: () => void;
   downloadError?: string;
   upgrading?: boolean;
+  visual?: boolean;
 }) {
   const renderer = previewRendererLabel(result);
   const warnings = previewWarningMessages(result);
+  const badge =
+    result.renderer === "powerpoint_com"
+      ? "PowerPoint 高保真"
+      : result.renderer === "pdfjs"
+        ? "PDF 高保真"
+        : previewHeadline(result);
+
+  if (visual) {
+    return (
+      <div className="shrink-0 border-b border-line bg-surface-2/70">
+        <div className="flex items-center gap-2 px-3 py-1.5 text-[11px]">
+          <span className="min-w-0 truncate font-medium text-text" title={result.file_name}>
+            {result.file_name}
+          </span>
+          <span
+            className="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-[10px] text-muted"
+            title={renderer || badge}
+          >
+            {badge}
+          </span>
+          {warnings.length > 0 && (
+            <span
+              className="shrink-0 cursor-help text-warn"
+              title={warnings.join("\n")}
+              aria-label={warnings.join("；")}
+            >
+              ⚠
+            </span>
+          )}
+          {upgrading && <span className="shrink-0 text-brand">正在生成页面预览…</span>}
+          {onDownload && (
+            <button
+              type="button"
+              onClick={onDownload}
+              className="ml-auto shrink-0 rounded-md border border-line px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-strong hover:text-text"
+            >
+              下载
+            </button>
+          )}
+        </div>
+        {downloadError && (
+          <p className="border-t border-line/60 bg-danger/[0.05] px-3 py-1.5 text-[11px] leading-relaxed text-danger">
+            下载失败：{downloadError}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="shrink-0 border-b border-line bg-surface-2/70">
       <div className="flex items-center gap-2 px-3 py-1.5 text-[11px]">

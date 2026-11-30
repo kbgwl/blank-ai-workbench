@@ -117,12 +117,13 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [page, setPage] = useState(1);
-  const [scale, setScale] = useState(1);
   const [fitWidth, setFitWidth] = useState(true);
   const [containerWidth, setContainerWidth] = useState(0);
   const [error, setError] = useState("");
+  const [fullscreen, setFullscreen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,6 +160,26 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
   }, []);
 
   useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === rootRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    const node = rootRef.current;
+    if (!node) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await node.requestFullscreen();
+      }
+    } catch {
+      // 浏览器/壳不允许全屏时保持原布局，不弹失败框。
+    }
+  };
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!doc || !canvas) return;
     let cancelled = false;
@@ -169,7 +190,7 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
         if (cancelled) return;
         const base = target.getViewport({ scale: 1 });
         const width = containerWidth > 0 ? Math.max(120, containerWidth - 24) : 0;
-        const effective = fitWidth && width > 0 ? width / base.width : scale;
+        const effective = fitWidth && width > 0 ? width / base.width : 1;
         const viewport = target.getViewport({ scale: effective });
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.max(1, Math.floor(viewport.width * dpr));
@@ -197,31 +218,51 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
         // 取消正在渲染的那一页不是错误
       }
     };
-  }, [doc, page, scale, fitWidth, containerWidth]);
+  }, [doc, page, fitWidth, containerWidth]);
 
   const go = (next: number) => setPage(Math.min(Math.max(1, next), pageCount || 1));
-  const zoom = (delta: number) => {
-    setFitWidth(false);
-    setScale((value) => Math.min(3, Math.max(0.35, Number((value + delta).toFixed(2)))));
-  };
 
   if (error) {
     return <p className="px-4 py-3 text-[12px] text-danger">PDF 页面渲染失败：{error}</p>;
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface-2/60 px-2 py-1.5 text-[11px]">
+    <div ref={rootRef} aria-label={`${title} 页面预览`} className="flex h-full min-h-0 flex-col bg-surface">
+      <div className="flex min-h-0 flex-1">
+        <aside
+          aria-label="幻灯片缩略图"
+          className="w-[86px] shrink-0 overflow-y-auto border-r border-line bg-surface-2/40 p-1.5"
+        >
+          <div className="space-y-1.5">
+            {Array.from({ length: pageCount }, (_, index) => (
+              <PdfThumb
+                key={index}
+                doc={doc}
+                page={index + 1}
+                active={page === index + 1}
+                onClick={() => setPage(index + 1)}
+              />
+            ))}
+          </div>
+        </aside>
+
+        <div ref={hostRef} className="min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-3">
+          <canvas ref={canvasRef} className="mx-auto block bg-white shadow-sm" />
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1 border-t border-line bg-surface-2/60 px-2 py-1.5 text-[11px]">
         <button
           type="button"
           onClick={() => go(page - 1)}
           disabled={page <= 1}
           className="rounded px-1.5 py-0.5 text-muted transition-colors hover:bg-surface-3 hover:text-text disabled:opacity-35"
           title="上一页"
+          aria-label="上一页"
         >
-          上一页
+          ‹
         </button>
-        <span className="font-mono text-faint">
+        <span className="min-w-14 text-center font-mono text-faint">
           {page} / {pageCount || "…"}
         </span>
         <button
@@ -230,44 +271,30 @@ function PdfDocument({ data, title }: { data: ArrayBuffer; title: string }) {
           disabled={page >= pageCount}
           className="rounded px-1.5 py-0.5 text-muted transition-colors hover:bg-surface-3 hover:text-text disabled:opacity-35"
           title="下一页"
+          aria-label="下一页"
         >
-          下一页
+          ›
         </button>
-        <span className="mx-1 h-4 w-px bg-line" />
-        <button type="button" onClick={() => zoom(-0.15)} className="rounded px-1.5 py-0.5 text-muted hover:bg-surface-3 hover:text-text" title="缩小">
-          −
-        </button>
-        <span className="w-10 text-center font-mono text-faint">{Math.round(scale * 100)}%</span>
-        <button type="button" onClick={() => zoom(0.15)} className="rounded px-1.5 py-0.5 text-muted hover:bg-surface-3 hover:text-text" title="放大">
-          +
-        </button>
-        <button
-          type="button"
-          onClick={() => setFitWidth(true)}
-          className={`rounded px-1.5 py-0.5 transition-colors hover:bg-surface-3 hover:text-text ${fitWidth ? "text-brand" : "text-muted"}`}
-          title="适应面板宽度"
-        >
-          适应宽度
-        </button>
-        <span className="ml-auto truncate font-mono text-faint" title={title}>
-          {title}
-        </span>
-      </div>
-
-      <div ref={hostRef} className="min-h-0 flex-1 overflow-auto bg-[#e9ebef] p-3">
-        <canvas ref={canvasRef} className="mx-auto block bg-white shadow-sm" />
-      </div>
-
-      <div className="flex shrink-0 gap-1 overflow-x-auto border-t border-line bg-surface-2/50 p-1.5">
-        {Array.from({ length: pageCount }, (_, index) => (
-          <PdfThumb
-            key={index}
-            doc={doc}
-            page={index + 1}
-            active={page === index + 1}
-            onClick={() => setPage(index + 1)}
-          />
-        ))}
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setFitWidth((value) => !value)}
+            className={`rounded px-1.5 py-0.5 transition-colors hover:bg-surface-3 hover:text-text ${
+              fitWidth ? "text-brand" : "text-muted"
+            }`}
+            title={fitWidth ? "当前适应宽度，点击查看实际大小" : "当前为实际大小，点击适应宽度"}
+          >
+            适应宽度
+          </button>
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            className="rounded px-1.5 py-0.5 text-muted transition-colors hover:bg-surface-3 hover:text-text"
+            title={fullscreen ? "退出全屏" : "全屏查看"}
+          >
+            全屏 <span aria-hidden>⛶</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -309,12 +336,15 @@ function PdfThumb({
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 overflow-hidden rounded border bg-white transition-colors ${
+      className={`relative flex w-full items-center justify-center overflow-hidden rounded border bg-white p-0.5 transition-colors ${
         active ? "border-brand ring-1 ring-brand/30" : "border-line hover:border-line-strong"
       }`}
       title={`第 ${page} 页`}
     >
-      <canvas ref={ref} className="block h-auto w-[72px]" />
+      <canvas ref={ref} className="block h-auto w-full" />
+      <span className="absolute left-1 top-1 rounded bg-black/55 px-1 font-mono text-[9px] leading-[14px] text-white">
+        {page}
+      </span>
     </button>
   );
 }
