@@ -712,7 +712,6 @@ async def get_task_artifact(task_id: str, artifact_id: str, db: DbSession) -> di
 @router.get("/tasks/{task_id}/events/stream")
 async def task_event_stream(
     task_id: str,
-    db: DbSession,
     after_seq: int = Query(default=0, ge=0),
     last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
 ) -> StreamingResponse:
@@ -729,7 +728,11 @@ async def task_event_stream(
     * 退避只是"少查空库"，**断线补偿一刻没减**：``after_seq`` 仍然从库里的 seq
       接着补，跨进程（worker）写的事件照样靠轮询落地，只是间隔更长。
     """
-    await load_task(db, task_id)
+    # 只在这一个短会话里校验任务存在；不能把请求级 DbSession 带进 StreamingResponse，
+    # 否则整条 SSE 连接（可长达数分钟）都会占着连接池的一个名额。多开几个标签页就能
+    # 把池子耗尽，其他接口全部排队，用户看到的就是「页面直接进不去」。
+    async with get_session_factory()() as session:
+        await load_task(session, task_id)
     # SSE 重连时客户端把最后一个事件 id 放在 `Last-Event-ID` 头里；与 query 取较大值。
     # 解不出数字就按 0，交给 query 的 after_seq，不猜"大概是第几条"。
     try:
